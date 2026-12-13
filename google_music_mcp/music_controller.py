@@ -38,6 +38,7 @@ from .live_browser import (
 )
 from .twin_bridge_client import (
     TwinBridgeClient,
+    TwinBridgeInstalledButUnavailableError,
     TwinBridgeUnavailableError,
     ensure_twin_bridge_session,
     get_twin_bridge_status,
@@ -592,6 +593,7 @@ class MusicController:
                 browser_id=eff_browser,
                 mcp_id=SERVICE_ID,
                 wake_if_closed=wake_if_closed,
+                raise_if_installed=True,
             )
             if sess is not None:
                 client = TwinBridgeClient(
@@ -615,6 +617,8 @@ class MusicController:
                     except Exception:
                         pass
                 return result, "twin_bridge"
+        except TwinBridgeInstalledButUnavailableError:
+            raise
         except TwinBridgeUnavailableError:
             pass
         except Exception:
