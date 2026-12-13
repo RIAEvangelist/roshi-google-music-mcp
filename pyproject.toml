@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "roshi-google-music-mcp"
-version = "0.1.0"
+version = "0.1.1"
 description = "Roshi's Google Music MCP — 100% local Google / YouTube Music agent controller, 4-stage song inference from lyrics/scenes/vibes, live search, shared intranet jukebox dashboard with QR pairing, CLI, and SQLite FTS5 vault."
 readme = "README.md"
 license = "MIT"

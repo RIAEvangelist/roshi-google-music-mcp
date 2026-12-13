@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 SERVICE_ID = "roshi-google-music-mcp"
 SERVICE_NAME = "Roshi's Google Music MCP"
 CANONICAL_HOSTNAME = "roshi.music.local"
