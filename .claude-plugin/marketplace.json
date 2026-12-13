@@ -1,0 +1,19 @@
+{
+  "name": "roshi-google-music-mcp-marketplace",
+  "owner": {
+    "name": "RIAEvangelist (Roshi)",
+    "url": "https://github.com/RIAEvangelist"
+  },
+  "metadata": {
+    "description": "Official plugin marketplace for Roshi's Google Music MCP — 100% local YouTube Music agent controller, 4-stage song inference & shared Intranet jukebox.",
+    "version": "0.1.1"
+  },
+  "plugins": [
+    {
+      "name": "roshi-google-music-mcp",
+      "description": "Control Google / YouTube Music locally with 4-stage song inference, live playback, playlist management & offline QR LAN jukebox.",
+      "version": "0.1.1",
+      "source": "./"
+    }
+  ]
+}
