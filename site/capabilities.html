@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Capabilities &amp; Song Inference — Roshi's Google Music MCP</title>
-<link rel="icon" href="../assets/logo.png" />
+<link rel="icon" href="assets/logo.png" />
 <style>
   :root { --bg:#08101c; --panel:#0d1728; --gold:#d4a853; --gold-hi:#f5d380; --cyan:#38bdf8; --text:#e8eef7; --muted:#93a4bd; }
   * { box-sizing:border-box; }
@@ -23,11 +23,14 @@
   code { background:#050b14; padding:2px 6px; border-radius:6px; color:#bae6fd; font-size:13px; }
   ul { color:var(--muted); }
   li strong { color:var(--text); }
+  .badge { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; color:var(--gold-hi); background:rgba(212,168,83,0.16); border:1px solid rgba(212,168,83,0.4); }
+  footer { margin-top:42px; padding-top:18px; border-top:1px solid rgba(148,163,184,0.16); color:var(--muted); font-size:13px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  footer a { color:var(--cyan); text-decoration:none; }
 </style>
 </head>
 <body>
 <nav>
-  <a class="nav-brand" href="index.html"><img src="../assets/logo.png" alt="Logo" />Roshi's Google Music MCP</a>
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Google Music MCP<span class="badge">v0.1.0</span></a>
   <div class="links">
     <a href="index.html">Home</a>
     <a class="active" href="capabilities.html">Capabilities &amp; Inference</a>
@@ -58,10 +61,11 @@
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0;">Live YouTube Music Playback &amp; Library</h2>
+    <h2 style="margin-top:0;">Live YouTube Music Playback &amp; Hardened TWiN's Bridge</h2>
     <ul>
       <li><strong>Full Transport Controls:</strong> Play, pause, toggle, next, previous, exact second seeking, volume (0–100%), mute/unmute, shuffle, repeat (<code>off</code>/<code>all</code>/<code>one</code>), and thumbs up/down.</li>
-      <li><strong>Dual-Path Browser Bridge:</strong> Prefers <strong>TWiN's Bridge</strong> MV3 extension (zero CDP prompts, zero Chrome freeze) and gracefully falls back to anti-freeze Live Chrome Profile CDP with 20s idle auto-detach and Roshi's luminous <em>Under Agent Control</em> tab indicator.</li>
+      <li><strong>TWiN's Bridge Zero-Prompt Priority:</strong> Always prefers the <strong>TWiN's Bridge</strong> MV3 extension (zero CDP remote-debugging prompts, zero Chrome freeze) with an automatic <strong>20-second cold-wake</strong> wait and live <strong>SSE stream health verification</strong> (<code>sse_connected=True</code> with a 3-second native-host attach grace window before spawning a new browser window).</li>
+      <li><strong>Strict No-CDP Fallback When Bridge Is Installed:</strong> When TWiN's Bridge is detected as installed, silent fallback to CDP is strictly blocked (raising <code>TwinBridgeInstalledButUnavailableError</code> so you never get surprise remote-debugging popups, unless explicitly overridden via <code>ROSHI_ALLOW_CDP_FALLBACK=1</code>). On systems without Bridge installed, gracefully uses anti-freeze Live Chrome Profile CDP with 20s idle auto-detach and Roshi's luminous <em>Under Agent Control</em> tab indicator.</li>
       <li><strong>Playlists &amp; FTS5 Vault:</strong> Browse and play library playlists (or public playlists), log every played track with guest attribution, and search listening history instantly.</li>
     </ul>
   </div>
@@ -70,6 +74,11 @@
     <h2 style="margin-top:0;">Sanctuary Studio Dashboard</h2>
     <p style="color:var(--muted);">Served locally at <code>https://roshi.music.local/</code> with resizable &amp; independently collapsible side rails, <strong>Theater Mode (<code>T</code>)</strong>, <strong>Immersive Fullscreen (<code>F</code>)</strong>, the animated <strong>Zen Mokugyo &amp; Mallet</strong> loader, and real-time Server-Sent Events (<code>/api/v1/events</code>).</p>
   </div>
+
+  <footer>
+    <span>Roshi's Google Music MCP v0.1.0 · MIT License · 100% Local-First</span>
+    <span><a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repository</a> · <a href="intranet.html">Intranet Jukebox</a></span>
+  </footer>
 </div>
 </body>
 </html>

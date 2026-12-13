@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Shared Intranet Jukebox — Roshi's Google Music MCP</title>
-<link rel="icon" href="../assets/logo.png" />
+<link rel="icon" href="assets/logo.png" />
 <style>
   :root { --bg:#08101c; --panel:#0d1728; --gold:#d4a853; --gold-hi:#f5d380; --cyan:#38bdf8; --text:#e8eef7; --muted:#93a4bd; }
   * { box-sizing:border-box; }
@@ -20,11 +20,14 @@
   code { background:#050b14; padding:2px 6px; border-radius:6px; color:#bae6fd; font-size:13px; }
   ul { color:var(--muted); }
   li strong { color:var(--text); }
+  .badge { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; color:var(--gold-hi); background:rgba(212,168,83,0.16); border:1px solid rgba(212,168,83,0.4); }
+  footer { margin-top:42px; padding-top:18px; border-top:1px solid rgba(148,163,184,0.16); color:var(--muted); font-size:13px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  footer a { color:var(--cyan); text-decoration:none; }
 </style>
 </head>
 <body>
 <nav>
-  <a class="nav-brand" href="index.html"><img src="../assets/logo.png" alt="Logo" />Roshi's Google Music MCP</a>
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Google Music MCP<span class="badge">v0.1.0</span></a>
   <div class="links">
     <a href="index.html">Home</a>
     <a href="capabilities.html">Capabilities &amp; Inference</a>
@@ -35,15 +38,16 @@
 </nav>
 <div class="wrap">
   <h1>Share Music Control Across Your Intranet (LAN)</h1>
-  <p style="color:var(--muted);">Local-only (<code>127.0.0.1</code>) by default. Turn on authenticated Intranet Sharing with one click whenever you want phones, tablets, or teammates on your Wi-Fi to share control of the room's music.</p>
+  <p style="color:var(--muted);">Local-only (<code>https://roshi.music.local/</code>, loopback bound) by default. Turn on authenticated Intranet Sharing with one click whenever you want phones, tablets, or teammates on your Wi-Fi to share control of the room's music.</p>
 
   <div class="card">
-    <h2 style="margin-top:0;">Offline QR Pairing &amp; Zero-Leak Auth</h2>
+    <h2 style="margin-top:0;">Offline QR Pairing, Single-Label mDNS &amp; LAN Trust</h2>
     <ul>
-      <li><strong>100% Offline SVG QR Code:</strong> Pure-Python stdlib ISO/IEC 18004 QR generator built straight into the local dashboard — zero external QR services.</li>
-      <li><strong>Single-Label mDNS Default:</strong> Pairs phones via <code>http://&lt;machine&gt;-roshi-music.local/#pair=&lt;token&gt;</code> (port-free via Roshi Server Manager) with LAN IP and <code>/trust</code> Local CA tabs included.</li>
-      <li><strong>Fragment-to-Cookie Exchange:</strong> <code>#pair=&lt;token&gt;</code> never appears in HTTP logs or Referer headers; the browser strips it immediately via <code>history.replaceState</code> and exchanges it for an <code>HttpOnly; SameSite=Lax</code> HMAC session cookie (<code>roshi_lan_session</code>).</li>
-      <li><strong>Instant Revocation:</strong> Click <strong>Rotate Token</strong> at any time to sign out all connected LAN guests immediately.</li>
+      <li><strong>100% Offline SVG QR Code &amp; Copy Share Link:</strong> Pure-Python stdlib ISO/IEC 18004 QR generator built straight into the local dashboard — zero external QR services or internet calls.</li>
+      <li><strong>Single-Label RFC 6762 mDNS Default:</strong> Pairs phones and laptops via <code>http://&lt;machine&gt;-roshi-music.local/#pair=&lt;token&gt;</code> (port-free via Roshi Server Manager) with a one-click mDNS / LAN IP toggle and unknown-host <code>404</code> safety.</li>
+      <li><strong>LAN <code>/trust</code> Local CA Bootstrap:</strong> Includes a built-in <code>http://&lt;machine&gt;.local/trust</code> guide and CA download so phones and tablets can trust Roshi's local CA for a clean HTTPS padlock and installable PWA.</li>
+      <li><strong>Automatic Open-Port Fallback:</strong> Automatically selects an open port if the default internal port is already occupied — while keeping <code>https://roshi.music.local/</code> seamless through Roshi Server Manager.</li>
+      <li><strong>Fragment-to-Cookie Exchange &amp; Instant Revocation:</strong> <code>#pair=&lt;token&gt;</code> never appears in HTTP logs or Referer headers; the browser strips it immediately via <code>history.replaceState</code> and exchanges it for an <code>HttpOnly; SameSite=Lax</code> HMAC session cookie (<code>roshi_lan_session</code>). Click <strong>Rotate Token</strong> anytime to sign out all LAN guests immediately.</li>
     </ul>
   </div>
 
@@ -55,6 +59,11 @@
       <li><strong>Auto-Advance Watchdog &amp; Live SSE Sync:</strong> Every desktop and phone stays updated in real time via <code>GET /api/v1/events</code>, and the built-in mobile bottom bar turns any phone into a sleek touch remote.</li>
     </ul>
   </div>
+
+  <footer>
+    <span>Roshi's Google Music MCP v0.1.0 · MIT License · 100% Local-First</span>
+    <span><a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repository</a> · <a href="setup.html">Setup &amp; CLI</a></span>
+  </footer>
 </div>
 </body>
 </html>

@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Roshi's Google Music MCP — Local-First YouTube Music Controller &amp; Intranet Jukebox</title>
-<link rel="icon" href="../assets/logo.png" />
+<link rel="icon" href="assets/logo.png" />
 <style>
   :root { --bg:#08101c; --panel:#0d1728; --panel-2:#122036; --gold:#d4a853; --gold-hi:#f5d380; --cyan:#38bdf8; --ruby:#e11d48; --text:#e8eef7; --muted:#93a4bd; }
   * { box-sizing:border-box; }
@@ -27,13 +27,14 @@
   .card h3 { margin:0 0 8px; color:var(--gold-hi); font-size:17px; }
   .card p { margin:0; color:var(--muted); font-size:14px; }
   pre { background:#050b14; padding:16px; border-radius:12px; overflow:auto; border:1px solid rgba(148,163,184,0.2); font-size:13px; }
+  .badge { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; color:var(--gold-hi); background:rgba(212,168,83,0.16); border:1px solid rgba(212,168,83,0.4); }
   footer { margin-top:42px; padding-top:18px; border-top:1px solid rgba(148,163,184,0.16); color:var(--muted); font-size:13px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
   footer a { color:var(--cyan); text-decoration:none; }
 </style>
 </head>
 <body>
 <nav>
-  <a class="nav-brand" href="index.html"><img src="../assets/logo.png" alt="Logo" />Roshi's Google Music MCP</a>
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Google Music MCP<span class="badge">v0.1.0</span></a>
   <div class="links">
     <a class="active" href="index.html">Home</a>
     <a href="capabilities.html">Capabilities &amp; Inference</a>
@@ -43,9 +44,9 @@
   </div>
 </nav>
 <div class="wrap">
-  <div class="hero"><img src="../assets/roshi-google-music-mcp-header.png" alt="Roshi's Google Music MCP Sanctuary Banner" /></div>
+  <div class="hero"><img src="assets/roshi-google-music-mcp-header.png" alt="Roshi's Google Music MCP Sanctuary Banner" /></div>
   <div class="notice">
-    <strong>100% Local-First Software:</strong> Installed and run locally on your own hardware (Windows, macOS, or Linux) for <strong>Hermes</strong>, <strong>OpenClaw</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>VS Code</strong>, <strong>goose</strong>, <strong>Cline</strong>, and standalone CLI scripts. Never a cloud SaaS.
+    <strong>100% Local-First Software (v0.1.0):</strong> Installed and run locally on your own hardware (Windows, macOS, or Linux) for <strong>Hermes</strong>, <strong>OpenClaw</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>VS Code</strong>, <strong>goose</strong>, <strong>Cline</strong>, and standalone CLI scripts — served locally at <code>https://roshi.music.local/</code>. Never a cloud SaaS.
   </div>
   <div class="cta-row">
     <a class="btn primary" href="setup.html">Quick Install &amp; MCP Config</a>
@@ -56,8 +57,8 @@
 
   <div class="grid">
     <a class="card" href="capabilities.html">
-      <h3>Live YouTube Music Control</h3>
-      <p>Play, pause, skip, seek, set volume, shuffle, repeat, like/dislike, and play playlists directly in your signed-in browser profile.</p>
+      <h3>Zero-Prompt TWiN's Bridge Control</h3>
+      <p>Prioritizes TWiN's Bridge MV3 with 20s cold-wake, SSE health verification, and strict no-CDP fallback when Bridge is installed.</p>
     </a>
     <a class="card" href="capabilities.html#inference">
       <h3>4-Stage Song Inference</h3>
@@ -65,7 +66,7 @@
     </a>
     <a class="card" href="intranet.html">
       <h3>Shared Intranet Jukebox</h3>
-      <p>Opt-in LAN sharing with offline QR pairing, single-label mDNS, real-time SSE phone remote, and Full DJ vs Party Queue modes.</p>
+      <p>Opt-in LAN sharing with 100% offline QR pairing, single-label mDNS, LAN <code>/trust</code> CA bootstrap, open-port fallback, and Full DJ vs Party Queue modes.</p>
     </a>
     <a class="card" href="setup.html">
       <h3>First-Class Multi-AI &amp; CLI</h3>
@@ -83,7 +84,7 @@ roshi-google-music-cli play "that 80s synth song from Stranger Things when Max r
 roshi-google-music-cli hosting open-dashboard</code></pre>
 
   <footer>
-    <span>Roshi's Google Music MCP · MIT License · Local-First TWiN / Roshi Ecosystem</span>
+    <span>Roshi's Google Music MCP v0.1.0 · MIT License · Local-First TWiN / Roshi Ecosystem</span>
     <span><a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repository</a> · <a href="setup.html">MCP &amp; Hermes Setup</a></span>
   </footer>
 </div>

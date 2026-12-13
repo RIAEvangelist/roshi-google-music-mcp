@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Setup &amp; CLI — Roshi's Google Music MCP</title>
-<link rel="icon" href="../assets/logo.png" />
+<link rel="icon" href="assets/logo.png" />
 <style>
   :root { --bg:#08101c; --panel:#0d1728; --gold:#d4a853; --gold-hi:#f5d380; --cyan:#38bdf8; --text:#e8eef7; --muted:#93a4bd; }
   * { box-sizing:border-box; }
@@ -21,11 +21,15 @@
   table { width:100%; border-collapse:collapse; font-size:14px; }
   th, td { text-align:left; padding:9px 10px; border-bottom:1px solid rgba(148,163,184,0.16); }
   th { color:var(--gold-hi); }
+  .badge { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; color:var(--gold-hi); background:rgba(212,168,83,0.16); border:1px solid rgba(212,168,83,0.4); }
+  code { background:#050b14; padding:2px 6px; border-radius:6px; color:#bae6fd; font-size:13px; }
+  footer { margin-top:42px; padding-top:18px; border-top:1px solid rgba(148,163,184,0.16); color:var(--muted); font-size:13px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  footer a { color:var(--cyan); text-decoration:none; }
 </style>
 </head>
 <body>
 <nav>
-  <a class="nav-brand" href="index.html"><img src="../assets/logo.png" alt="Logo" />Roshi's Google Music MCP</a>
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Google Music MCP<span class="badge">v0.1.0</span></a>
   <div class="links">
     <a href="index.html">Home</a>
     <a href="capabilities.html">Capabilities &amp; Inference</a>
@@ -36,7 +40,7 @@
 </nav>
 <div class="wrap">
   <h1>Setup, Multi-AI Hosts &amp; CLI Reference</h1>
-  <p style="color:var(--muted);">Works out of the box on Windows, macOS, and Linux with <strong>Hermes</strong>, <strong>OpenClaw</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>VS Code</strong>, <strong>goose</strong>, and <strong>Cline</strong>.</p>
+  <p style="color:var(--muted);">100% local-first software (<strong>v0.1.0</strong>) for Windows, macOS, and Linux — built for <strong>Hermes</strong>, <strong>OpenClaw</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>VS Code</strong>, <strong>goose</strong>, and <strong>Cline</strong>. Canonical Studio URL: <code>https://roshi.music.local/</code>.</p>
 
   <div class="card">
     <h2 style="margin-top:0;">MCP Configuration (Hermes, Antigravity, Claude Code, Codex, VS Code)</h2>
@@ -67,7 +71,7 @@ roshi-google-music-cli hosting open-dashboard</code></pre>
       <thead><tr><th>Tool</th><th>Description</th></tr></thead>
       <tbody>
         <tr><td><code>music_doctor</code></td><td>Full diagnostics across browser bridge, local LLM, vault &amp; hosting</td></tr>
-        <tr><td><code>connect_music_browser</code></td><td>Connect to signed-in YouTube Music tab</td></tr>
+        <tr><td><code>connect_music_browser</code></td><td>Connect via TWiN's Bridge (20s cold-wake + SSE check, strict no-CDP fallback when installed) or Live Chrome CDP</td></tr>
         <tr><td><code>get_now_playing</code></td><td>Live track info, progress, volume, shuffle/repeat &amp; Up Next</td></tr>
         <tr><td><code>control_playback</code></td><td>Play, pause, toggle, next, prev, seek, volume, mute, shuffle, repeat, like/dislike</td></tr>
         <tr><td><code>search_music</code></td><td>Direct Innertube search (songs, videos, albums, artists, playlists)</td></tr>
@@ -81,6 +85,16 @@ roshi-google-music-cli hosting open-dashboard</code></pre>
       </tbody>
     </table>
   </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Browser Bridge &amp; Local Storage Notes</h2>
+    <p style="color:var(--muted);margin:0;">When <strong>TWiN's Bridge</strong> is installed, silent fallback to Chrome CDP is disabled by default so you never encounter remote-debugging popups (set <code>ROSHI_ALLOW_CDP_FALLBACK=1</code> only if you explicitly want CDP fallback). All runtime state, SQLite FTS5 history, and aliases stay strictly local under your OS-native <code>TWiN/Roshi-MCP/google-music/</code> directory.</p>
+  </div>
+
+  <footer>
+    <span>Roshi's Google Music MCP v0.1.0 · MIT License · 100% Local-First</span>
+    <span><a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repository</a> · <a href="index.html">Home</a></span>
+  </footer>
 </div>
 </body>
 </html>
