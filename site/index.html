@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Roshi's Google Music MCP — Local-First YouTube Music Controller &amp; Intranet Jukebox</title>
+<link rel="icon" href="../assets/logo.png" />
+<style>
+  :root { --bg:#08101c; --panel:#0d1728; --panel-2:#122036; --gold:#d4a853; --gold-hi:#f5d380; --cyan:#38bdf8; --ruby:#e11d48; --text:#e8eef7; --muted:#93a4bd; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif; }
+  nav { display:flex; align-items:center; justify-content:space-between; padding:14px 24px; background:#091323; border-bottom:1px solid rgba(212,168,83,0.22); position:sticky; top:0; z-index:20; flex-wrap:wrap; gap:10px; }
+  .nav-brand { display:flex; align-items:center; gap:10px; color:var(--gold-hi); font-weight:800; text-decoration:none; }
+  .nav-brand img { width:28px; height:28px; object-fit:contain; }
+  nav .links a { color:var(--text); text-decoration:none; margin-left:18px; font-weight:600; font-size:14px; }
+  nav .links a:hover, nav .links a.active { color:var(--gold); }
+  .wrap { max-width:1040px; margin:0 auto; padding:28px 20px 64px; }
+  .hero img { width:100%; height:auto; display:block; border-radius:16px; border:1px solid rgba(212,168,83,0.28); box-shadow:0 18px 48px rgba(0,0,0,0.45); }
+  .notice { margin:22px 0; padding:15px 18px; border-radius:12px; background:rgba(56,189,248,0.09); border:1px solid rgba(56,189,248,0.34); font-size:15px; }
+  .cta-row { display:flex; gap:12px; flex-wrap:wrap; margin:20px 0 8px; }
+  .btn { display:inline-block; padding:10px 18px; border-radius:10px; text-decoration:none; font-weight:700; font-size:14px; border:1px solid rgba(212,168,83,0.35); color:var(--text); background:var(--panel-2); }
+  .btn.primary { background:linear-gradient(135deg,#e11d48,#be123c); border-color:rgba(251,113,133,0.5); color:#fff; }
+  .btn:hover { border-color:var(--gold); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:16px; margin-top:20px; }
+  .card { background:var(--panel); border:1px solid rgba(148,163,184,0.18); border-radius:14px; padding:18px; text-decoration:none; color:var(--text); display:block; transition:border-color 0.15s, transform 0.15s; }
+  .card:hover { border-color:var(--gold); transform:translateY(-2px); }
+  .card h3 { margin:0 0 8px; color:var(--gold-hi); font-size:17px; }
+  .card p { margin:0; color:var(--muted); font-size:14px; }
+  pre { background:#050b14; padding:16px; border-radius:12px; overflow:auto; border:1px solid rgba(148,163,184,0.2); font-size:13px; }
+  footer { margin-top:42px; padding-top:18px; border-top:1px solid rgba(148,163,184,0.16); color:var(--muted); font-size:13px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  footer a { color:var(--cyan); text-decoration:none; }
+</style>
+</head>
+<body>
+<nav>
+  <a class="nav-brand" href="index.html"><img src="../assets/logo.png" alt="Logo" />Roshi's Google Music MCP</a>
+  <div class="links">
+    <a class="active" href="index.html">Home</a>
+    <a href="capabilities.html">Capabilities &amp; Inference</a>
+    <a href="intranet.html">Intranet Jukebox</a>
+    <a href="setup.html">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repo</a>
+  </div>
+</nav>
+<div class="wrap">
+  <div class="hero"><img src="../assets/roshi-google-music-mcp-header.png" alt="Roshi's Google Music MCP Sanctuary Banner" /></div>
+  <div class="notice">
+    <strong>100% Local-First Software:</strong> Installed and run locally on your own hardware (Windows, macOS, or Linux) for <strong>Hermes</strong>, <strong>OpenClaw</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>VS Code</strong>, <strong>goose</strong>, <strong>Cline</strong>, and standalone CLI scripts. Never a cloud SaaS.
+  </div>
+  <div class="cta-row">
+    <a class="btn primary" href="setup.html">Quick Install &amp; MCP Config</a>
+    <a class="btn" href="capabilities.html">Explore Song Inference</a>
+    <a class="btn" href="intranet.html">Intranet Shared Jukebox</a>
+    <a class="btn" href="https://github.com/RIAEvangelist/roshi-google-music-mcp">View on GitHub</a>
+  </div>
+
+  <div class="grid">
+    <a class="card" href="capabilities.html">
+      <h3>Live YouTube Music Control</h3>
+      <p>Play, pause, skip, seek, set volume, shuffle, repeat, like/dislike, and play playlists directly in your signed-in browser profile.</p>
+    </a>
+    <a class="card" href="capabilities.html#inference">
+      <h3>4-Stage Song Inference</h3>
+      <p>Play tracks even when you don't know the title — infer from partial lyrics, movie/TV scenes, era, vibe, or personal aliases.</p>
+    </a>
+    <a class="card" href="intranet.html">
+      <h3>Shared Intranet Jukebox</h3>
+      <p>Opt-in LAN sharing with offline QR pairing, single-label mDNS, real-time SSE phone remote, and Full DJ vs Party Queue modes.</p>
+    </a>
+    <a class="card" href="setup.html">
+      <h3>First-Class Multi-AI &amp; CLI</h3>
+      <p>Standard MCP (stdio &amp; HTTP), standalone CLI, REST/SSE API, and canonical Studio app at <code>https://roshi.music.local/</code>.</p>
+    </a>
+  </div>
+
+  <h2 style="margin-top:32px;color:var(--gold-hi);">Quick Install</h2>
+  <pre><code>git clone https://github.com/RIAEvangelist/roshi-google-music-mcp.git
+cd roshi-google-music-mcp
+pip install -e .
+
+roshi-google-music-cli doctor
+roshi-google-music-cli play "that 80s synth song from Stranger Things when Max runs from Vecna"
+roshi-google-music-cli hosting open-dashboard</code></pre>
+
+  <footer>
+    <span>Roshi's Google Music MCP · MIT License · Local-First TWiN / Roshi Ecosystem</span>
+    <span><a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repository</a> · <a href="setup.html">MCP &amp; Hermes Setup</a></span>
+  </footer>
+</div>
+</body>
+</html>

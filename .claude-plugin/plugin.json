@@ -1,0 +1,12 @@
+{
+  "name": "roshi-google-music-mcp",
+  "version": "0.1.0",
+  "description": "Roshi's Google Music MCP — 100% local Google / YouTube Music controller, 4-stage song inference from clues, shared intranet jukebox dashboard, CLI & FTS5 vault.",
+  "author": {
+    "name": "RIAEvangelist (Roshi)",
+    "url": "https://github.com/RIAEvangelist"
+  },
+  "repository": "https://github.com/RIAEvangelist/roshi-google-music-mcp",
+  "homepage": "https://riaevangelist.github.io/roshi-google-music-mcp/",
+  "license": "MIT"
+}

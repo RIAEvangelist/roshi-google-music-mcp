@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.RIAEvangelist/roshi-google-music-mcp",
+  "description": "100% local Google / YouTube Music agent controller, 4-stage song inference from lyrics/scenes/vibes, live search, shared intranet jukebox dashboard with offline QR pairing, and SQLite FTS5 history vault.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/RIAEvangelist/roshi-google-music-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "roshi-google-music-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

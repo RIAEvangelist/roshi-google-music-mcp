@@ -1,0 +1,25 @@
+{
+  "name": "roshi-google-music-mcp",
+  "displayName": "Roshi's Google Music MCP",
+  "version": "0.1.0",
+  "description": "100% local Google / YouTube Music agent controller, 4-stage song inference from lyrics/scenes/vibes, live search, shared intranet jukebox dashboard with offline QR pairing, CLI, and SQLite FTS5 vault.",
+  "author": {
+    "name": "RIAEvangelist (Roshi)",
+    "url": "https://github.com/RIAEvangelist"
+  },
+  "homepage": "https://riaevangelist.github.io/roshi-google-music-mcp/",
+  "repository": "https://github.com/RIAEvangelist/roshi-google-music-mcp",
+  "logo": "assets/logo.png",
+  "daemon": {
+    "port": 8803,
+    "hostname": "roshi.music.local",
+    "health_path": "/api/v1/health",
+    "args": ["-m", "google_music_mcp.cli", "hosting", "start"]
+  },
+  "suggestedPrompts": [
+    "Play that 80s synth song from Stranger Things season 4 when Max runs from Vecna",
+    "Infer and play the song that goes 'is this the real life, is this just fantasy'",
+    "Open Roshi's Google Music Studio dashboard and enable Intranet Party Jukebox sharing so phones on my Wi-Fi can queue tracks",
+    "Pause playback, set volume to 45%, and show what's currently in the shared jukebox queue"
+  ]
+}

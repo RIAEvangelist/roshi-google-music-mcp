@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Capabilities &amp; Song Inference — Roshi's Google Music MCP</title>
+<link rel="icon" href="../assets/logo.png" />
+<style>
+  :root { --bg:#08101c; --panel:#0d1728; --gold:#d4a853; --gold-hi:#f5d380; --cyan:#38bdf8; --text:#e8eef7; --muted:#93a4bd; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif; }
+  nav { display:flex; align-items:center; justify-content:space-between; padding:14px 24px; background:#091323; border-bottom:1px solid rgba(212,168,83,0.22); flex-wrap:wrap; gap:10px; }
+  .nav-brand { display:flex; align-items:center; gap:10px; color:var(--gold-hi); font-weight:800; text-decoration:none; }
+  .nav-brand img { width:28px; height:28px; }
+  nav .links a { color:var(--text); text-decoration:none; margin-left:18px; font-weight:600; font-size:14px; }
+  nav .links a:hover, nav .links a.active { color:var(--gold); }
+  .wrap { max-width:980px; margin:0 auto; padding:28px 20px 64px; }
+  h1, h2 { color:var(--gold-hi); }
+  .card { background:var(--panel); border:1px solid rgba(148,163,184,0.18); border-radius:14px; padding:18px; margin-bottom:16px; }
+  .stage-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-top:12px; }
+  .stage { background:#122036; border:1px solid rgba(212,168,83,0.24); border-radius:12px; padding:14px; }
+  .stage strong { color:var(--cyan); display:block; margin-bottom:6px; }
+  code { background:#050b14; padding:2px 6px; border-radius:6px; color:#bae6fd; font-size:13px; }
+  ul { color:var(--muted); }
+  li strong { color:var(--text); }
+</style>
+</head>
+<body>
+<nav>
+  <a class="nav-brand" href="index.html"><img src="../assets/logo.png" alt="Logo" />Roshi's Google Music MCP</a>
+  <div class="links">
+    <a href="index.html">Home</a>
+    <a class="active" href="capabilities.html">Capabilities &amp; Inference</a>
+    <a href="intranet.html">Intranet Jukebox</a>
+    <a href="setup.html">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repo</a>
+  </div>
+</nav>
+<div class="wrap">
+  <h1>Capabilities &amp; 4-Stage Song Inference</h1>
+  <p style="color:var(--muted);">Runs 100% locally on your own machine — connecting directly to your signed-in YouTube Music browser session with zero third-party SaaS relays.</p>
+
+  <div class="card" id="inference">
+    <h2 style="margin-top:0;">4-Stage Hybrid Song Inference Engine</h2>
+    <p style="color:var(--muted);">Ask your AI agent or the Studio dashboard to play a song even if you only remember a lyric fragment, a movie scene, an instrument solo, or a vibe:</p>
+    <ul>
+      <li><strong>Remembered lyrics:</strong> <code>"the song that goes is this the real life is this just fantasy"</code></li>
+      <li><strong>Movie / TV / Game scenes:</strong> <code>"that synth song from Stranger Things season 4 when Max runs from Vecna"</code></li>
+      <li><strong>Era &amp; Vibe:</strong> <code>"upbeat 1984 Japanese city pop with saxophone"</code></li>
+      <li><strong>Saved personal aliases:</strong> <code>"our road trip anthem"</code> (stored locally in SQLite FTS5)</li>
+    </ul>
+    <div class="stage-grid">
+      <div class="stage"><strong>Stage 1 · Local Vault</strong>Instant &lt;5ms FTS5 recall over saved aliases, previously resolved clues, and play history.</div>
+      <div class="stage"><strong>Stage 2 · Local LLM</strong>Reuses any running local LLM via Roshi Environment / Model Manager to hypothesize top 5 candidate tracks.</div>
+      <div class="stage"><strong>Stage 3 · Live Innertube</strong>Expands quoted lyrics, soundtrack/OST cues, and mood signals directly against YouTube Music search.</div>
+      <div class="stage"><strong>Stage 4 · Cross-Verify</strong>Cross-checks canonical titles/artists via iTunes Search, scores agreement, and caches high-confidence clues.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Live YouTube Music Playback &amp; Library</h2>
+    <ul>
+      <li><strong>Full Transport Controls:</strong> Play, pause, toggle, next, previous, exact second seeking, volume (0–100%), mute/unmute, shuffle, repeat (<code>off</code>/<code>all</code>/<code>one</code>), and thumbs up/down.</li>
+      <li><strong>Dual-Path Browser Bridge:</strong> Prefers <strong>TWiN's Bridge</strong> MV3 extension (zero CDP prompts, zero Chrome freeze) and gracefully falls back to anti-freeze Live Chrome Profile CDP with 20s idle auto-detach and Roshi's luminous <em>Under Agent Control</em> tab indicator.</li>
+      <li><strong>Playlists &amp; FTS5 Vault:</strong> Browse and play library playlists (or public playlists), log every played track with guest attribution, and search listening history instantly.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Sanctuary Studio Dashboard</h2>
+    <p style="color:var(--muted);">Served locally at <code>https://roshi.music.local/</code> with resizable &amp; independently collapsible side rails, <strong>Theater Mode (<code>T</code>)</strong>, <strong>Immersive Fullscreen (<code>F</code>)</strong>, the animated <strong>Zen Mokugyo &amp; Mallet</strong> loader, and real-time Server-Sent Events (<code>/api/v1/events</code>).</p>
+  </div>
+</div>
+</body>
+</html>

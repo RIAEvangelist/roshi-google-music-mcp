@@ -1,0 +1,10 @@
+{
+  "name": "roshi-google-music-mcp",
+  "displayName": "Roshi's Google Music MCP",
+  "version": "0.1.0",
+  "category": "media",
+  "description": "Control Google / YouTube Music from any AI agent, infer songs from vague clues, and share control on your intranet via offline QR jukebox.",
+  "homepage": "https://riaevangelist.github.io/roshi-google-music-mcp/",
+  "repository": "https://github.com/RIAEvangelist/roshi-google-music-mcp",
+  "logo": "assets/logo.png"
+}

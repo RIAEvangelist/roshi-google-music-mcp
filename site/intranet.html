@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Shared Intranet Jukebox — Roshi's Google Music MCP</title>
+<link rel="icon" href="../assets/logo.png" />
+<style>
+  :root { --bg:#08101c; --panel:#0d1728; --gold:#d4a853; --gold-hi:#f5d380; --cyan:#38bdf8; --text:#e8eef7; --muted:#93a4bd; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif; }
+  nav { display:flex; align-items:center; justify-content:space-between; padding:14px 24px; background:#091323; border-bottom:1px solid rgba(212,168,83,0.22); flex-wrap:wrap; gap:10px; }
+  .nav-brand { display:flex; align-items:center; gap:10px; color:var(--gold-hi); font-weight:800; text-decoration:none; }
+  .nav-brand img { width:28px; height:28px; }
+  nav .links a { color:var(--text); text-decoration:none; margin-left:18px; font-weight:600; font-size:14px; }
+  nav .links a:hover, nav .links a.active { color:var(--gold); }
+  .wrap { max-width:980px; margin:0 auto; padding:28px 20px 64px; }
+  h1, h2 { color:var(--gold-hi); }
+  .card { background:var(--panel); border:1px solid rgba(148,163,184,0.18); border-radius:14px; padding:18px; margin-bottom:16px; }
+  code { background:#050b14; padding:2px 6px; border-radius:6px; color:#bae6fd; font-size:13px; }
+  ul { color:var(--muted); }
+  li strong { color:var(--text); }
+</style>
+</head>
+<body>
+<nav>
+  <a class="nav-brand" href="index.html"><img src="../assets/logo.png" alt="Logo" />Roshi's Google Music MCP</a>
+  <div class="links">
+    <a href="index.html">Home</a>
+    <a href="capabilities.html">Capabilities &amp; Inference</a>
+    <a class="active" href="intranet.html">Intranet Jukebox</a>
+    <a href="setup.html">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repo</a>
+  </div>
+</nav>
+<div class="wrap">
+  <h1>Share Music Control Across Your Intranet (LAN)</h1>
+  <p style="color:var(--muted);">Local-only (<code>127.0.0.1</code>) by default. Turn on authenticated Intranet Sharing with one click whenever you want phones, tablets, or teammates on your Wi-Fi to share control of the room's music.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Offline QR Pairing &amp; Zero-Leak Auth</h2>
+    <ul>
+      <li><strong>100% Offline SVG QR Code:</strong> Pure-Python stdlib ISO/IEC 18004 QR generator built straight into the local dashboard — zero external QR services.</li>
+      <li><strong>Single-Label mDNS Default:</strong> Pairs phones via <code>http://&lt;machine&gt;-roshi-music.local/#pair=&lt;token&gt;</code> (port-free via Roshi Server Manager) with LAN IP and <code>/trust</code> Local CA tabs included.</li>
+      <li><strong>Fragment-to-Cookie Exchange:</strong> <code>#pair=&lt;token&gt;</code> never appears in HTTP logs or Referer headers; the browser strips it immediately via <code>history.replaceState</code> and exchanges it for an <code>HttpOnly; SameSite=Lax</code> HMAC session cookie (<code>roshi_lan_session</code>).</li>
+      <li><strong>Instant Revocation:</strong> Click <strong>Rotate Token</strong> at any time to sign out all connected LAN guests immediately.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Two Intranet Control Modes</h2>
+    <ul>
+      <li><strong>Full DJ Control (<code>full_control</code>):</strong> Paired phones and laptops on your Wi-Fi can play, pause, skip, seek, adjust volume, search YouTube Music, infer songs from clues, and manage the queue.</li>
+      <li><strong>Party Jukebox Mode (<code>jukebox_queue_only</code>):</strong> Guests can search, infer songs, add tracks to the Shared Queue (tagged with their nickname), and <strong>upvote</strong> tracks to float them to the top — while Pause, Skip, Volume, and Queue Clear remain locked to the host.</li>
+      <li><strong>Auto-Advance Watchdog &amp; Live SSE Sync:</strong> Every desktop and phone stays updated in real time via <code>GET /api/v1/events</code>, and the built-in mobile bottom bar turns any phone into a sleek touch remote.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Setup &amp; CLI — Roshi's Google Music MCP</title>
+<link rel="icon" href="../assets/logo.png" />
+<style>
+  :root { --bg:#08101c; --panel:#0d1728; --gold:#d4a853; --gold-hi:#f5d380; --cyan:#38bdf8; --text:#e8eef7; --muted:#93a4bd; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif; }
+  nav { display:flex; align-items:center; justify-content:space-between; padding:14px 24px; background:#091323; border-bottom:1px solid rgba(212,168,83,0.22); flex-wrap:wrap; gap:10px; }
+  .nav-brand { display:flex; align-items:center; gap:10px; color:var(--gold-hi); font-weight:800; text-decoration:none; }
+  .nav-brand img { width:28px; height:28px; }
+  nav .links a { color:var(--text); text-decoration:none; margin-left:18px; font-weight:600; font-size:14px; }
+  nav .links a:hover, nav .links a.active { color:var(--gold); }
+  .wrap { max-width:980px; margin:0 auto; padding:28px 20px 64px; }
+  h1, h2 { color:var(--gold-hi); }
+  .card { background:var(--panel); border:1px solid rgba(148,163,184,0.18); border-radius:14px; padding:18px; margin-bottom:16px; }
+  pre { background:#050b14; padding:14px; border-radius:10px; overflow:auto; border:1px solid rgba(148,163,184,0.2); font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid rgba(148,163,184,0.16); }
+  th { color:var(--gold-hi); }
+</style>
+</head>
+<body>
+<nav>
+  <a class="nav-brand" href="index.html"><img src="../assets/logo.png" alt="Logo" />Roshi's Google Music MCP</a>
+  <div class="links">
+    <a href="index.html">Home</a>
+    <a href="capabilities.html">Capabilities &amp; Inference</a>
+    <a href="intranet.html">Intranet Jukebox</a>
+    <a class="active" href="setup.html">Setup &amp; CLI</a>
+    <a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repo</a>
+  </div>
+</nav>
+<div class="wrap">
+  <h1>Setup, Multi-AI Hosts &amp; CLI Reference</h1>
+  <p style="color:var(--muted);">Works out of the box on Windows, macOS, and Linux with <strong>Hermes</strong>, <strong>OpenClaw</strong>, <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>VS Code</strong>, <strong>goose</strong>, and <strong>Cline</strong>.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0;">MCP Configuration (Hermes, Antigravity, Claude Code, Codex, VS Code)</h2>
+    <pre><code>{
+  "mcpServers": {
+    "roshi-google-music-mcp": {
+      "command": "python",
+      "args": ["/path/to/roshi-google-music-mcp/bootstrap_mcp.py"]
+    }
+  }
+}</code></pre>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Standalone CLI Quickstart</h2>
+    <pre><code>pip install -e .
+roshi-google-music-cli doctor
+roshi-google-music-cli connect
+roshi-google-music-cli play "that song that goes hello darkness my old friend"
+roshi-google-music-cli control volume --volume 65
+roshi-google-music-cli hosting enable-intranet --policy full_control
+roshi-google-music-cli hosting open-dashboard</code></pre>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">MCP Tools Summary</h2>
+    <table>
+      <thead><tr><th>Tool</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>music_doctor</code></td><td>Full diagnostics across browser bridge, local LLM, vault &amp; hosting</td></tr>
+        <tr><td><code>connect_music_browser</code></td><td>Connect to signed-in YouTube Music tab</td></tr>
+        <tr><td><code>get_now_playing</code></td><td>Live track info, progress, volume, shuffle/repeat &amp; Up Next</td></tr>
+        <tr><td><code>control_playback</code></td><td>Play, pause, toggle, next, prev, seek, volume, mute, shuffle, repeat, like/dislike</td></tr>
+        <tr><td><code>search_music</code></td><td>Direct Innertube search (songs, videos, albums, artists, playlists)</td></tr>
+        <tr><td><code>infer_song</code></td><td>4-stage song inference from lyrics, movie scenes, vibes, or aliases</td></tr>
+        <tr><td><code>play_song</code></td><td>Smart search or auto-infer + play or add to shared queue</td></tr>
+        <tr><td><code>manage_queue</code></td><td>Shared Intranet Jukebox Queue (list, add, upvote, play, remove, clear, auto-advance)</td></tr>
+        <tr><td><code>list_playlists</code> / <code>play_playlist</code> / <code>delete_playlist</code></td><td>Browse, launch, or safely remove user playlists (host-only, dry-run preview first)</td></tr>
+        <tr><td><code>manage_history_and_aliases</code></td><td>Search FTS5 play history and save custom song nicknames/clues</td></tr>
+        <tr><td><code>manage_hosting</code></td><td>Local-Only vs Intranet (LAN) hosting, guest policy &amp; token rotation</td></tr>
+        <tr><td><code>open_dashboard</code></td><td>Launch <code>https://roshi.music.local/</code> as a native chromeless desktop app</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

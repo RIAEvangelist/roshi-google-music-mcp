@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roshi-google-music-mcp"
+version = "0.1.0"
+description = "Roshi's Google Music MCP — 100% local Google / YouTube Music agent controller, 4-stage song inference from lyrics/scenes/vibes, live search, shared intranet jukebox dashboard with QR pairing, CLI, and SQLite FTS5 vault."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "RIAEvangelist (Roshi)" },
+]
+keywords = [
+    "google-music",
+    "youtube-music",
+    "music-controller",
+    "song-inference",
+    "jukebox",
+    "intranet",
+    "lan-remote",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "hermes",
+    "antigravity",
+    "claude",
+    "codex",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: Players",
+]
+dependencies = [
+    "mcp>=1.6.0",
+    "httpx>=0.27.0",
+    "playwright>=1.48.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+[project.urls]
+Homepage = "https://riaevangelist.github.io/roshi-google-music-mcp/"
+Documentation = "https://riaevangelist.github.io/roshi-google-music-mcp/"
+Repository = "https://github.com/RIAEvangelist/roshi-google-music-mcp"
+Issues = "https://github.com/RIAEvangelist/roshi-google-music-mcp/issues"
+
+[project.scripts]
+roshi-google-music-mcp = "google_music_mcp.server:main"
+roshi-google-music-cli = "google_music_mcp.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["google_music_mcp*"]
