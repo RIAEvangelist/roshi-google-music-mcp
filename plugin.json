@@ -1,7 +1,7 @@
 {
   "name": "roshi-google-music-mcp",
   "displayName": "Roshi's Google Music MCP",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "100% local Google / YouTube Music agent controller, 4-stage song inference from lyrics/scenes/vibes, live search, shared intranet jukebox dashboard with offline QR pairing, CLI, and SQLite FTS5 vault.",
   "author": {
     "name": "RIAEvangelist (Roshi)",
