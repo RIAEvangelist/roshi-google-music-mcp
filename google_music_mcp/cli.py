@@ -64,15 +64,22 @@ def build_parser() -> argparse.ArgumentParser:
     c_play.add_argument("--next", action="store_true", help="Insert at top of queue when using --queue")
     c_play.add_argument("--dry-run", action="store_true", help="Resolve track without driving browser")
 
-    c_ctrl = sub.add_parser("control", help="Send playback transport/volume/like/shuffle/repeat action")
+    c_ctrl = sub.add_parser("control", help="Send playback transport/volume/like/shuffle/repeat/speed/AV/autoplay/radio action")
     c_ctrl.add_argument("action", choices=list(VALID_PLAYBACK_ACTIONS))
     c_ctrl.add_argument("--position", type=int, default=None, help="Seek position in seconds")
+    c_ctrl.add_argument("--delta", type=int, default=None, help="Rewind/forward delta in seconds")
     c_ctrl.add_argument("--volume", type=int, default=None, help="Volume percentage (0-100)")
     c_ctrl.add_argument("--repeat", default=None, choices=["off", "all", "one"])
+    c_ctrl.add_argument("--rate", type=float, default=None, help="Playback speed (0.25 to 2.0)")
+    c_ctrl.add_argument("--mode", default=None, choices=["song", "video", "toggle"], help="Song/Video toggle mode")
+    c_ctrl.add_argument("--autoplay", default=None, choices=["true", "false"], help="YouTube Music Autoplay state")
 
     c_q = sub.add_parser("queue", help="Manage the Shared Intranet Jukebox Queue")
     q_sub = c_q.add_subparsers(dest="q_cmd", required=True)
-    q_sub.add_parser("list", help="List queued tracks")
+    q_list = q_sub.add_parser("list", help="List queued tracks and YouTube Music Up Next")
+    q_list.add_argument("--live", action="store_true", help="Refresh live YouTube Music queue from connected browser tab")
+    q_sync = q_sub.add_parser("sync", help="Sync Shared Jukebox Queue with live YouTube Music queue")
+    q_sync.add_argument("--direction", default="both", choices=["both", "pull", "push"])
     q_add = q_sub.add_parser("add", help="Search/infer and add track to queue")
     q_add.add_argument("query", nargs="+")
     q_add.add_argument("--next", action="store_true")
@@ -120,7 +127,7 @@ def build_parser() -> argparse.ArgumentParser:
     h_pol.add_argument("--allow-volume", default=None, choices=["true", "false"])
     h_rot = h_sub.add_parser("rotate-token", help="Rotate Bearer token and sign out existing LAN guests")
     h_rot.add_argument("--port", type=int, default=DEFAULT_DASHBOARD_PORT)
-    h_start = h_sub.add_parser("start", help="Run Studio dashboard server in foreground")
+    h_start = h_sub.add_parser("start", aliases=["serve"], help="Run Studio dashboard server in foreground")
     h_start.add_argument("--port", type=int, default=DEFAULT_DASHBOARD_PORT)
     h_open = h_sub.add_parser("open-dashboard", help=f"Open {CANONICAL_URL}/ as a native desktop app")
     h_open.add_argument("--port", type=int, default=DEFAULT_DASHBOARD_PORT)
@@ -169,12 +176,17 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
     if args.cmd == "control":
+        ap = None if args.autoplay is None else (args.autoplay == "true")
         _print_json(
             ctrl.control_playback(
                 args.action,
                 position_seconds=args.position,
+                delta_seconds=args.delta,
                 volume_percent=args.volume,
                 repeat_mode=args.repeat,
+                playback_rate=args.rate,
+                playback_mode=args.mode,
+                autoplay=ap,
                 actor="cli",
                 client_origin="cli",
             )
@@ -182,7 +194,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "queue":
         if args.q_cmd == "list":
-            _print_json(ctrl.get_queue())
+            _print_json(ctrl.get_queue(live_refresh=bool(getattr(args, "live", False))))
+        elif args.q_cmd == "sync":
+            _print_json(ctrl.sync_queue(direction=args.direction))
         elif args.q_cmd == "add":
             _print_json(ctrl.play_song(query=" ".join(args.query), queue_only=True, play_next=args.next, requested_by="cli", client_origin="cli"))
         elif args.q_cmd == "upvote":
@@ -236,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
             _print_json(set_lan_policy(vault.config_dir, lan_control_mode=args.mode, allow_lan_volume=allow_v))
         elif args.h_cmd == "rotate-token":
             _print_json(rotate_token(vault.config_dir, port=args.port))
-        elif args.h_cmd == "start":
+        elif args.h_cmd in ("start", "serve"):
             serve_dashboard(port=args.port, controller=ctrl)
         elif args.h_cmd == "open-dashboard":
             _print_json(open_dashboard_window(port=args.port))

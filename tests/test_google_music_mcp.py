@@ -289,6 +289,7 @@ def test_dashboard_http_endpoints_and_offline_qr(tmp_path: Path) -> None:
     engine = SongInferenceEngine(vault, ytmusic_search_fn=fake_yt, itunes_search_fn=lambda *a, **k: [], llm_infer_fn=lambda q: ([], {"used": False}))
     ctrl = MusicController(vault, inference_engine=engine, ytmusic_search_fn=fake_yt)
     ctrl._try_get_live_cookies = lambda: []  # type: ignore[method-assign]
+    ctrl.push_track_to_ytmusic_queue = lambda *a, **k: {"synced": False, "verified_in_queue": False, "method": "mock_offline"}  # type: ignore[method-assign]
     httpd, port, _ = build_dashboard_server(port=0, controller=ctrl, bind_host="127.0.0.1")
     t = threading.Thread(target=httpd.serve_forever, daemon=True)
     t.start()
@@ -448,6 +449,193 @@ def test_playlist_deletion_safety_and_host_only(tmp_path: Path) -> None:
         with opener.open(req, timeout=3) as r:
             res = json.loads(r.read().decode())
             assert res["status"] == "deleted"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_mobile_search_bar_queue_view_and_ytmusic_sync(tmp_path: Path) -> None:
+    vault = _make_vault(tmp_path)
+    ctrl = MusicController(vault)
+
+    # Simulate live YouTube Music queue + push tracking
+    live_yt_queue: list[dict[str, Any]] = [
+        {"video_id": "yt_playing_1", "title": "Current Track", "artist": "Artist 1", "duration": "3:20", "selected": True, "queue_index": 0},
+        {"video_id": "yt_next_2", "title": "YT Up Next", "artist": "Artist 2", "duration": "4:05", "selected": False, "queue_index": 1},
+    ]
+
+    def fake_get_now_playing(*, live_refresh: bool = True) -> dict[str, Any]:
+        return ctrl._update_cached_state(
+            {
+                "connected": True,
+                "transport": "twin_bridge",
+                "video_id": "yt_playing_1",
+                "title": "Current Track",
+                "artist": "Artist 1",
+                "is_playing": True,
+                "up_next": list(live_yt_queue),
+                "up_next_source": "ytmusic_live_store",
+            }
+        )
+
+    def fake_push(video_id: str, *, play_next: bool = False) -> dict[str, Any]:
+        if not any(t["video_id"] == video_id for t in live_yt_queue):
+            live_yt_queue.append(
+                {
+                    "video_id": video_id,
+                    "title": f"Synced {video_id}",
+                    "artist": "Jukebox",
+                    "duration": "3:00",
+                    "selected": False,
+                    "queue_index": len(live_yt_queue),
+                }
+            )
+        ctrl._update_cached_state({"connected": True, "up_next": list(live_yt_queue), "up_next_source": "ytmusic_live_store"})
+        return {"synced": True, "verified_in_queue": True, "method": "ytmusic_app_resolveCommand"}
+
+    ctrl.get_now_playing = fake_get_now_playing  # type: ignore[method-assign]
+    ctrl.push_track_to_ytmusic_queue = fake_push  # type: ignore[method-assign]
+
+    # Adding to queue via controller pushes into YouTube Music live queue
+    added = ctrl.add_to_queue(video_id="jb_vid_1", title="Jukebox Song", artist="DJ Roshi", requested_by="Alice")
+    assert added["status"] == "queued"
+    assert added["ytmusic_synced"] is True
+    assert added["ytmusic_verified"] is True
+
+    # Add a raw offline item to SQLite and confirm sync_queue pushes missing tracks
+    vault.queue_add(video_id="jb_vid_2", title="Offline Queued", artist="Guest", requested_by="Bob")
+    sync_res = ctrl.sync_queue(direction="both")
+    assert sync_res["status"] == "synced"
+    assert sync_res["pushed_count"] == 1
+    assert sync_res["pushed_video_ids"] == ["jb_vid_2"]
+    assert sync_res["sync"]["in_sync"] is True
+    assert sync_res["sync"]["ytmusic_queue_count"] == 4
+
+    # Reconciling when YouTube Music advances to a queued jukebox track marks it playing
+    ctrl._reconcile_jukebox_with_now_playing({"video_id": "jb_vid_1"})
+    q_after = {q["video_id"]: q["status"] for q in vault.queue_list()}
+    assert q_after["jb_vid_1"] == "playing"
+
+    # CLI accepts both `hosting serve` alias and `queue sync`
+    parser = build_parser()
+    ns_serve = parser.parse_args(["hosting", "serve", "--port", "8803"])
+    assert ns_serve.cmd == "hosting" and ns_serve.h_cmd == "serve" and ns_serve.port == 8803
+    ns_sync = parser.parse_args(["queue", "sync", "--direction", "push"])
+    assert ns_sync.cmd == "queue" and ns_sync.q_cmd == "sync" and ns_sync.direction == "push"
+
+    # Dashboard serves full-width mobile search CSS, dedicated queue view, and /api/v1/queue/sync
+    httpd, port, _ = build_dashboard_server(port=0, controller=ctrl, bind_host="127.0.0.1")
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    base = f"http://127.0.0.1:{port}"
+    try:
+        with opener.open(f"{base}/", timeout=3) as r:
+            html = r.read().decode()
+            assert "flex: 1 0 100%" in html
+            assert "100dvh" in html
+            assert 'id="view-queue"' in html
+            assert 'id="inlineQueueCard"' in html
+            assert 'id="fullUpNextList"' in html
+
+        with opener.open(f"{base}/api/v1/queue?live=1", timeout=3) as r:
+            q_data = json.loads(r.read().decode())
+            assert q_data["sync"]["in_sync"] is True
+            assert len(q_data["ytmusic_up_next"]) == 4
+
+        req_sync = urllib.request.Request(
+            f"{base}/api/v1/queue/sync",
+            data=json.dumps({"direction": "both"}).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with opener.open(req_sync, timeout=3) as r:
+            s_data = json.loads(r.read().decode())
+            assert s_data["status"] == "synced"
+            assert s_data["sync"]["in_sync"] is True
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_player_parity_controls_and_endpoints(tmp_path: Path) -> None:
+    vault = _make_vault(tmp_path)
+    ctrl = MusicController(vault)
+    actions_seen: list[dict[str, Any]] = []
+    live_state = {
+        "connected": True,
+        "video_id": "abc12345678",
+        "title": "Test Parity Track",
+        "artist": "Test Artist",
+        "like_status": "indifferent",
+        "repeat_mode": "off",
+        "playback_rate": 1.0,
+        "playback_mode": "song",
+        "av_toggle_available": True,
+        "ytmusic_autoplay": True,
+    }
+
+    def fake_run(fn: Any, **kw: Any) -> tuple[Any, str]:
+        class _FakePage:
+            def evaluate(self, script: str, arg: Any = None) -> Any:
+                if arg and isinstance(arg, dict) and "action" in arg:
+                    actions_seen.append(dict(arg))
+                    act = arg["action"]
+                    if act == "like":
+                        live_state["like_status"] = "indifferent" if live_state["like_status"] == "like" else "like"
+                    elif act == "dislike":
+                        live_state["like_status"] = "indifferent" if live_state["like_status"] == "dislike" else "dislike"
+                    elif act == "repeat":
+                        cycle = {"off": "all", "all": "one", "one": "off"}
+                        live_state["repeat_mode"] = arg.get("repeat_mode") or cycle[live_state["repeat_mode"]]
+                    elif act == "playback_rate" and arg.get("playback_rate"):
+                        live_state["playback_rate"] = float(arg["playback_rate"])
+                    elif act == "playback_mode":
+                        live_state["playback_mode"] = arg.get("playback_mode") or ("video" if live_state["playback_mode"] == "song" else "song")
+                    elif act == "autoplay":
+                        live_state["ytmusic_autoplay"] = not live_state["ytmusic_autoplay"]
+                    return {"applied": True, "action": act}
+                if arg and isinstance(arg, dict) and "playlist_id" in arg and "video_id" in arg:
+                    return {"ok": True, "playlist_id": arg["playlist_id"], "video_id": arg["video_id"]}
+                return dict(live_state)
+
+            def wait_for_timeout(self, ms: float) -> None:
+                return None
+
+        return fn(_FakePage(), "twin_bridge"), "twin_bridge"
+
+    ctrl._run_on_music_page = fake_run  # type: ignore[method-assign]
+
+    # Like -> Dislike -> Toggle Dislike off
+    r1 = ctrl.control_playback("like")
+    assert r1["status"] == "ok" and r1["now_playing"]["like_status"] == "like"
+    r2 = ctrl.control_playback("dislike")
+    assert r2["now_playing"]["like_status"] == "dislike"
+    r3 = ctrl.control_playback("dislike")
+    assert r3["now_playing"]["like_status"] == "indifferent"
+
+    # Repeat, Speed, Song/Video, Autoplay, Save to Playlist
+    assert ctrl.control_playback("repeat")["now_playing"]["repeat_mode"] == "all"
+    assert ctrl.control_playback("playback_rate", playback_rate=1.25)["now_playing"]["playback_rate"] == 1.25
+    assert ctrl.control_playback("playback_mode", playback_mode="video")["now_playing"]["playback_mode"] == "video"
+    assert ctrl.control_playback("autoplay")["now_playing"]["ytmusic_autoplay"] is False
+    saved = ctrl.add_track_to_playlist("PLmy123", "abc12345678")
+    assert saved["status"] == "saved"
+
+    # Dashboard serves parity controls & native <dialog>
+    httpd, port, _ = build_dashboard_server(port=0, controller=ctrl, bind_host="127.0.0.1")
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    base = f"http://127.0.0.1:{port}"
+    try:
+        with opener.open(f"{base}/", timeout=3) as r:
+            html = r.read().decode()
+            assert 'id="savePlDialog"' in html
+            assert 'id="btnShowLyrics"' in html
+            assert 'id="btnShowRelated"' in html
+            assert 'id="btnAvVideo"' in html
+            assert 'id="btnYtAutoplayRail"' in html
     finally:
         httpd.shutdown()
         httpd.server_close()

@@ -140,22 +140,32 @@ def get_now_playing(live_refresh: bool = True) -> str:
 def control_playback(
     action: str,
     position_seconds: int | None = None,
+    delta_seconds: int | None = None,
     volume_percent: int | None = None,
     repeat_mode: str | None = None,
+    playback_rate: float | None = None,
+    playback_mode: str | None = None,
+    autoplay: bool | None = None,
 ) -> str:
-    """Control live Google / YouTube Music playback.
+    """Control live Google / YouTube Music playback with full player parity.
 
     Supported `action` values:
-      `play`, `pause`, `toggle`, `next`, `previous`, `seek`, `volume`,
-      `mute`, `unmute`, `toggle_mute`, `shuffle`, `repeat`, `like`, `dislike`, `unlike`.
+      `play`, `pause`, `toggle`, `next`, `previous`, `seek`, `rewind`, `forward`,
+      `volume`, `mute`, `unmute`, `toggle_mute`, `shuffle`, `repeat`,
+      `like`, `dislike`, `unlike`, `playback_rate`, `playback_mode` (`song`/`video`/`toggle`),
+      `autoplay` (`true`/`false`), `start_radio`.
     """
     ctrl = _get_controller()
     return _json(
         ctrl.control_playback(
             action,
             position_seconds=position_seconds,
+            delta_seconds=delta_seconds,
             volume_percent=volume_percent,
             repeat_mode=repeat_mode,
+            playback_rate=playback_rate,
+            playback_mode=playback_mode,
+            autoplay=autoplay,
             actor="agent",
             client_origin="mcp",
         )
@@ -222,16 +232,20 @@ def manage_queue(
     item_id: int = 0,
     play_next: bool = False,
     auto_advance: bool | None = None,
+    direction: str = "both",
+    live_refresh: bool = False,
     requested_by: str = "agent",
 ) -> str:
-    """Manage the Shared Intranet Jukebox Queue and live Up Next list.
+    """Manage the Shared Intranet Jukebox Queue and live YouTube Music Up Next sync.
 
-    Actions: `list`, `add`, `upvote`, `play_item`, `remove`, `clear`, `set_auto_advance`.
+    Actions: `list`, `sync`, `add`, `upvote`, `play_item`, `remove`, `clear`, `set_auto_advance`.
     """
     ctrl = _get_controller()
     act = (action or "list").strip().lower()
     if act == "list":
-        return _json(ctrl.get_queue())
+        return _json(ctrl.get_queue(live_refresh=live_refresh))
+    if act == "sync":
+        return _json(ctrl.sync_queue(direction=direction))
     if act == "add":
         return _json(
             ctrl.play_song(

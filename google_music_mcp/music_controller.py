@@ -28,7 +28,13 @@ from typing import Any, Callable
 from . import SERVICE_ID
 from .config import YTMUSIC_HOME_URL, YTMUSIC_ORIGIN, YTMUSIC_PLAYLIST_URL, YTMUSIC_WATCH_URL
 from .inference import SongInferenceEngine, looks_like_clue
-from .innertube import fetch_up_next, parse_duration_seconds, search_ytmusic
+from .innertube import (
+    fetch_related_tracks,
+    fetch_track_lyrics,
+    fetch_up_next,
+    parse_duration_seconds,
+    search_ytmusic,
+)
 from .live_browser import (
     apply_agent_tab_indicator,
     clear_agent_tab_indicator,
@@ -52,6 +58,8 @@ VALID_PLAYBACK_ACTIONS: tuple[str, ...] = (
     "next",
     "previous",
     "seek",
+    "rewind",
+    "forward",
     "volume",
     "mute",
     "unmute",
@@ -61,6 +69,10 @@ VALID_PLAYBACK_ACTIONS: tuple[str, ...] = (
     "like",
     "dislike",
     "unlike",
+    "playback_rate",
+    "playback_mode",
+    "autoplay",
+    "start_radio",
 )
 
 _READ_NOW_PLAYING_JS = r"""
@@ -69,19 +81,24 @@ _READ_NOW_PLAYING_JS = r"""
   const video = document.querySelector('video.html5-main-video, video');
   const url = String(window.location.href || '');
   let videoId = '';
+  let playlistId = '';
   try {
     const u = new URL(url);
     videoId = u.searchParams.get('v') || '';
+    playlistId = u.searchParams.get('list') || '';
   } catch (_) {}
 
   const titleEl = bar ? bar.querySelector('.title.style-scope.ytmusic-player-bar, yt-formatted-string.title') : null;
   const bylineEl = bar ? bar.querySelector('.byline.style-scope.ytmusic-player-bar, .subtitle yt-formatted-string.byline') : null;
   const imgEl = bar ? bar.querySelector('img.image, .thumbnail-image-wrapper img') : null;
-  const playBtn = bar ? bar.querySelector('#play-pause-button, tp-yt-paper-icon-button.play-pause-button') : null;
-  const repeatBtn = bar ? bar.querySelector('.repeat, yt-icon-button.repeat, button[aria-label*="Repeat" i]') : null;
-  const shuffleBtn = bar ? bar.querySelector('.shuffle, yt-icon-button.shuffle, button[aria-label*="Shuffle" i]') : null;
-  const likeBtn = bar ? bar.querySelector('ytmusic-like-button-renderer .like, #button-shape-like button, button[aria-label*="Like" i]') : null;
-  const dislikeBtn = bar ? bar.querySelector('ytmusic-like-button-renderer .dislike, #button-shape-dislike button, button[aria-label*="Dislike" i]') : null;
+  const playBtn = bar ? bar.querySelector('#play-pause-button button, #play-pause-button, tp-yt-paper-icon-button.play-pause-button') : null;
+  const repeatBtn = bar ? bar.querySelector('.repeat button, yt-icon-button.repeat button, .repeat, button[aria-label*="Repeat" i]') : null;
+  const shuffleBtn = bar ? bar.querySelector('.shuffle button, yt-icon-button.shuffle button, .shuffle, button[aria-label*="Shuffle" i]') : null;
+  const likeRenderer = bar ? bar.querySelector('ytmusic-like-button-renderer') : null;
+  const likeBtn = bar ? bar.querySelector('#button-shape-like button, ytmusic-like-button-renderer .like button, button[aria-label="Like"]') : null;
+  const dislikeBtn = bar ? bar.querySelector('#button-shape-dislike button, ytmusic-like-button-renderer .dislike button, button[aria-label="Dislike"]') : null;
+  const volSlider = bar ? bar.querySelector('#volume-slider, tp-yt-paper-slider.volume-slider') : null;
+  const muteBtn = bar ? bar.querySelector('.volume button, yt-icon-button.volume button, button[aria-label="Mute"], button[aria-label="Unmute"]') : null;
 
   const title = (titleEl && titleEl.textContent ? titleEl.textContent.trim() : '') || '';
   const bylineRaw = (bylineEl && bylineEl.textContent ? bylineEl.textContent.trim() : '') || '';
@@ -95,13 +112,22 @@ _READ_NOW_PLAYING_JS = r"""
   const isPlaying = video ? (!video.paused && !video.ended && video.readyState >= 2) : (
     playBtn ? /pause/i.test(String(playBtn.getAttribute('title') || playBtn.getAttribute('aria-label') || '')) : false
   );
-  const volume = video ? Math.round((video.volume || 0) * 100) : 100;
-  const muted = video ? Boolean(video.muted) : false;
+  const sliderVal = volSlider ? Number(volSlider.getAttribute('aria-valuenow') ?? volSlider.value) : NaN;
+  const volume = Number.isFinite(sliderVal) ? Math.round(sliderVal) : (video ? Math.round((video.volume || 0) * 100) : 100);
+  const muteLbl = muteBtn ? String(muteBtn.getAttribute('aria-label') || muteBtn.getAttribute('title') || '').toLowerCase() : '';
+  const muted = video ? (Boolean(video.muted) || muteLbl === 'unmute') : (muteLbl === 'unmute');
+  const playbackRate = video && Number.isFinite(video.playbackRate) && video.playbackRate > 0 ? Number(video.playbackRate) : 1.0;
 
-  const repLabel = repeatBtn ? String(repeatBtn.getAttribute('title') || repeatBtn.getAttribute('aria-label') || '').toLowerCase() : '';
+  const barRepAttr = bar ? String(bar.getAttribute('repeat-mode') || '').toUpperCase() : '';
   let repeatMode = 'off';
-  if (repLabel.includes('one')) repeatMode = 'one';
-  else if (repLabel.includes('all')) repeatMode = 'all';
+  if (barRepAttr === 'ONE') repeatMode = 'one';
+  else if (barRepAttr === 'ALL') repeatMode = 'all';
+  else if (barRepAttr === 'NONE') repeatMode = 'off';
+  else {
+    const repLabel = repeatBtn ? String(repeatBtn.getAttribute('aria-label') || repeatBtn.getAttribute('title') || '').toLowerCase() : '';
+    if (repLabel.includes('one')) repeatMode = 'one';
+    else if (repLabel.includes('all')) repeatMode = 'all';
+  }
 
   const shufPressed = shuffleBtn ? (
     shuffleBtn.getAttribute('aria-pressed') === 'true' ||
@@ -109,28 +135,161 @@ _READ_NOW_PLAYING_JS = r"""
   ) : false;
 
   let likeStatus = 'indifferent';
-  if (likeBtn && likeBtn.getAttribute('aria-pressed') === 'true') likeStatus = 'like';
+  const rendererLikeAttr = likeRenderer ? String(likeRenderer.getAttribute('like-status') || '').toUpperCase() : '';
+  if (rendererLikeAttr === 'LIKE') likeStatus = 'like';
+  else if (rendererLikeAttr === 'DISLIKE') likeStatus = 'dislike';
+  else if (likeBtn && likeBtn.getAttribute('aria-pressed') === 'true') likeStatus = 'like';
   else if (dislikeBtn && dislikeBtn.getAttribute('aria-pressed') === 'true') likeStatus = 'dislike';
 
-  // Read visible Up Next queue items if rendered
-  const upNext = [];
-  document.querySelectorAll('ytmusic-player-queue-item').forEach((item, idx) => {
-    if (idx >= 20) return;
-    const t = (item.querySelector('.song-title') || {}).textContent || '';
-    const a = (item.querySelector('.byline') || {}).textContent || '';
-    const d = (item.querySelector('.duration') || {}).textContent || '';
-    const img = item.querySelector('img');
-    const selected = item.hasAttribute('selected');
-    if (t.trim()) {
-      upNext.push({
-        title: t.trim(),
-        artist: a.trim(),
-        duration: d.trim(),
-        thumbnail_url: img ? (img.src || '') : '',
-        selected,
-      });
+  // Song / Video toggle (ytmusic-av-toggle)
+  const avToggle = document.querySelector('ytmusic-av-toggle');
+  const avAvailable = Boolean(avToggle && !avToggle.hasAttribute('toggle-disabled') && avToggle.querySelector('.video-button'));
+  let playbackMode = 'song';
+  if (avToggle) {
+    const pmAttr = String(avToggle.getAttribute('playback-mode') || '').toUpperCase();
+    const vidBtn = avToggle.querySelector('.video-button');
+    if (pmAttr.includes('OMV') || (vidBtn && vidBtn.getAttribute('aria-pressed') === 'true')) {
+      playbackMode = 'video';
     }
-  });
+  }
+
+  // YouTube Music native Autoplay toggle (#automix)
+  const automixEl = document.querySelector('#automix, ytmusic-tab-renderer tp-yt-paper-toggle-button');
+  const ytmusicAutoplay = automixEl
+    ? (typeof automixEl.checked === 'boolean' ? automixEl.checked : automixEl.getAttribute('aria-pressed') === 'true')
+    : null;
+
+  const runsText = (obj) => {
+    if (!obj) return '';
+    if (typeof obj === 'string') return obj.trim();
+    if (obj.simpleText) return String(obj.simpleText).trim();
+    if (Array.isArray(obj.runs)) return obj.runs.map(r => (r && r.text) || '').join('').trim();
+    return '';
+  };
+  const bestThumb = (thumbObj) => {
+    const arr = (thumbObj && thumbObj.thumbnails) || [];
+    if (!Array.isArray(arr) || !arr.length) return '';
+    const last = arr[arr.length - 1];
+    return last && last.url ? String(last.url) : '';
+  };
+
+  // Tier 1: Read live YouTube Music queue directly from Polymer / Redux store (works even when Up Next drawer is collapsed)
+  const upNext = [];
+  let upNextSource = 'none';
+  try {
+    const hosts = [
+      document.querySelector('ytmusic-app'),
+      document.querySelector('ytmusic-player-page'),
+      document.querySelector('ytmusic-player-queue'),
+      bar,
+    ].filter(Boolean);
+    let rawItems = null;
+    for (const h of hosts) {
+      try {
+        if (h.store && typeof h.store.getState === 'function') {
+          const st = h.store.getState();
+          const qItems = st && st.queue && Array.isArray(st.queue.items) ? st.queue.items : null;
+          if (qItems && qItems.length) {
+            rawItems = qItems;
+            if (!playlistId && st.queue.playlistId) playlistId = String(st.queue.playlistId);
+            break;
+          }
+        }
+        if (h.queue && Array.isArray(h.queue.items) && h.queue.items.length) {
+          rawItems = h.queue.items;
+          break;
+        }
+        if (h.__data && h.__data.queue && Array.isArray(h.__data.queue.items) && h.__data.queue.items.length) {
+          rawItems = h.__data.queue.items;
+          break;
+        }
+      } catch (_) {}
+    }
+    if (Array.isArray(rawItems) && rawItems.length) {
+      rawItems.slice(0, 40).forEach((entry, idx) => {
+        if (!entry || typeof entry !== 'object') return;
+        let pr = entry.playlistPanelVideoRenderer || null;
+        if (!pr && entry.playlistPanelVideoWrapperRenderer) {
+          const primary = entry.playlistPanelVideoWrapperRenderer.primaryRenderer || {};
+          pr = primary.playlistPanelVideoRenderer || null;
+        }
+        if (!pr) return;
+        const vid = String(
+          pr.videoId ||
+          (pr.navigationEndpoint && pr.navigationEndpoint.watchEndpoint && pr.navigationEndpoint.watchEndpoint.videoId) ||
+          ''
+        ).trim();
+        const itemTitle = runsText(pr.title);
+        if (!itemTitle) return;
+        const byline = runsText(pr.shortBylineText || pr.longBylineText);
+        const bparts = byline.split(/\s*[•·]\s*/).map(s => s.trim()).filter(Boolean);
+        const dur = runsText(pr.lengthText);
+        const sel = Boolean(pr.selected);
+        if (sel && vid && !videoId) videoId = vid;
+        if (!playlistId && pr.navigationEndpoint && pr.navigationEndpoint.watchEndpoint && pr.navigationEndpoint.watchEndpoint.playlistId) {
+          playlistId = String(pr.navigationEndpoint.watchEndpoint.playlistId);
+        }
+        upNext.push({
+          video_id: vid,
+          title: itemTitle,
+          artist: bparts[0] || '',
+          album: bparts[1] || '',
+          duration: dur,
+          thumbnail_url: bestThumb(pr.thumbnail),
+          selected: sel,
+          queue_index: idx,
+        });
+      });
+      if (upNext.length) upNextSource = 'ytmusic_live_store';
+    }
+  } catch (_) {}
+
+  // Tier 2: Read visible Up Next queue items from DOM if Polymer store wasn't exposed
+  if (!upNext.length) {
+    document.querySelectorAll('ytmusic-player-queue-item').forEach((item, idx) => {
+      if (idx >= 30) return;
+      const t = (item.querySelector('.song-title') || {}).textContent || '';
+      const a = (item.querySelector('.byline') || {}).textContent || '';
+      const d = (item.querySelector('.duration') || {}).textContent || '';
+      const img = item.querySelector('img');
+      const selected = item.hasAttribute('selected');
+      let itemVid = '';
+      let itemThumb = '';
+      try {
+        const dObj = item.data || (item.__data && item.__data.data) || null;
+        if (dObj) {
+          itemVid = String(
+            dObj.videoId ||
+            (dObj.navigationEndpoint && dObj.navigationEndpoint.watchEndpoint && dObj.navigationEndpoint.watchEndpoint.videoId) ||
+            ''
+          ).trim();
+          itemThumb = bestThumb(dObj.thumbnail);
+        }
+        if (!itemVid) {
+          const link = item.querySelector('a[href*="v="]');
+          if (link) {
+            const m = String(link.getAttribute('href') || '').match(/[?&]v=([A-Za-z0-9_-]{6,})/);
+            if (m) itemVid = m[1];
+          }
+        }
+      } catch (_) {}
+      const domSrc = img ? String(img.src || '') : '';
+      const finalThumb = itemThumb || (domSrc && !domSrc.startsWith('data:image/gif') ? domSrc : (itemVid ? `https://i.ytimg.com/vi/${itemVid}/hqdefault.jpg` : ''));
+      if (selected && itemVid && !videoId) videoId = itemVid;
+      if (t.trim()) {
+        upNext.push({
+          video_id: itemVid,
+          title: t.trim(),
+          artist: a.trim(),
+          duration: d.trim(),
+          thumbnail_url: finalThumb,
+          selected,
+          queue_index: idx,
+        });
+      }
+    });
+    if (upNext.length) upNextSource = 'ytmusic_dom';
+  }
 
   // Check if signed in (avatar button present vs Sign in link)
   const signInLink = document.querySelector('a.sign-in-link, a[href*="accounts.google.com/ServiceLogin"]');
@@ -141,6 +300,7 @@ _READ_NOW_PLAYING_JS = r"""
     signed_in: signedIn,
     url,
     video_id: videoId,
+    playlist_id: playlistId,
     title,
     artist,
     album,
@@ -152,21 +312,153 @@ _READ_NOW_PLAYING_JS = r"""
     ended: video ? Boolean(video.ended) : false,
     volume_percent: volume,
     muted,
+    playback_rate: playbackRate,
+    playback_mode: playbackMode,
+    av_toggle_available: avAvailable,
+    ytmusic_autoplay: ytmusicAutoplay,
     repeat_mode: repeatMode,
     shuffle: shufPressed,
     like_status: likeStatus,
     up_next: upNext,
+    up_next_source: upNextSource,
   };
 }
 """
 
+_ADD_TO_YTMUSIC_QUEUE_JS = r"""
+async ({ video_id, play_next = false }) => {
+  const vid = String(video_id || '').trim();
+  if (!vid) return { ok: false, method: 'none', error: 'Missing video_id' };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const insertPos = play_next ? 'INSERT_AFTER_CURRENT_VIDEO' : 'INSERT_AT_END';
+  const endpoint = {
+    queueAddEndpoint: {
+      queueTarget: {
+        videoId: vid,
+        onEmptyQueue: { watchEndpoint: { videoId: vid } },
+      },
+      queueInsertPosition: insertPos,
+      commands: [],
+    },
+  };
+
+  const hasVideoInQueue = () => {
+    try {
+      const app = document.querySelector('ytmusic-app');
+      const st = app && app.store && typeof app.store.getState === 'function' ? app.store.getState() : null;
+      const items = st && st.queue && Array.isArray(st.queue.items) ? st.queue.items : [];
+      for (const entry of items) {
+        const pr = entry.playlistPanelVideoRenderer ||
+          (entry.playlistPanelVideoWrapperRenderer && entry.playlistPanelVideoWrapperRenderer.primaryRenderer && entry.playlistPanelVideoWrapperRenderer.primaryRenderer.playlistPanelVideoRenderer);
+        if (pr && String(pr.videoId || '') === vid) return true;
+      }
+    } catch (_) {}
+    try {
+      const nodes = document.querySelectorAll('ytmusic-player-queue-item');
+      for (const item of nodes) {
+        const dObj = item.data || (item.__data && item.__data.data) || null;
+        if (dObj && String(dObj.videoId || '') === vid) return true;
+      }
+    } catch (_) {}
+    return false;
+  };
+
+  let dispatched = false;
+  let method = 'none';
+  const app = document.querySelector('ytmusic-app');
+  const playerPage = document.querySelector('ytmusic-player-page');
+
+  try {
+    if (app && typeof app.resolveCommand === 'function') {
+      app.resolveCommand(endpoint);
+      dispatched = true;
+      method = 'ytmusic_app_resolveCommand';
+    } else if (app && typeof app.handleServiceRequest_ === 'function') {
+      app.handleServiceRequest_(app, endpoint);
+      dispatched = true;
+      method = 'ytmusic_app_handleServiceRequest';
+    } else if (app && typeof app.fire === 'function') {
+      app.fire('yt-service-request', [app, endpoint]);
+      dispatched = true;
+      method = 'ytmusic_app_fire_service_request';
+    } else if (playerPage && typeof playerPage.fire === 'function') {
+      playerPage.fire('yt-service-request', [playerPage, endpoint]);
+      dispatched = true;
+      method = 'ytmusic_player_page_fire';
+    } else if (app) {
+      app.dispatchEvent(new CustomEvent('yt-service-request', {
+        detail: [app, endpoint],
+        bubbles: true,
+        composed: true,
+      }));
+      dispatched = true;
+      method = 'yt_service_request_dom_event';
+    }
+  } catch (err) {
+    return { ok: false, method, error: String(err) };
+  }
+
+  if (!dispatched) {
+    return { ok: false, method: 'none', error: 'ytmusic-app controller element not ready on page' };
+  }
+
+  for (let i = 0; i < 6; i++) {
+    await sleep(180);
+    if (hasVideoInQueue()) {
+      return { ok: true, method, verified_in_queue: true, insert_position: insertPos };
+    }
+  }
+  return { ok: true, method, verified_in_queue: false, insert_position: insertPos };
+}
+"""
+
+_PLAY_QUEUE_INDEX_JS = r"""
+async ({ video_id = '', queue_index = -1 }) => {
+  const vid = String(video_id || '').trim();
+  const idx = Number.isInteger(queue_index) ? queue_index : -1;
+  const items = Array.from(document.querySelectorAll('ytmusic-player-queue-item'));
+  let target = null;
+  if (idx >= 0 && idx < items.length) {
+    target = items[idx];
+  }
+  if (!target && vid) {
+    target = items.find((item) => {
+      const dObj = item.data || (item.__data && item.__data.data) || null;
+      const itemVid = dObj ? String(dObj.videoId || '') : '';
+      return itemVid === vid;
+    }) || null;
+  }
+  if (target) {
+    const playBtn = target.querySelector('ytmusic-play-button-renderer, .left-items, .play-button, button');
+    (playBtn || target).click();
+    return { ok: true, method: 'dom_queue_item_click' };
+  }
+  try {
+    const app = document.querySelector('ytmusic-app');
+    if (app && app.store && typeof app.store.dispatch === 'function' && idx >= 0) {
+      app.store.dispatch({ type: 'SET_INDEX', payload: idx });
+      return { ok: true, method: 'redux_set_index' };
+    }
+  } catch (_) {}
+  return { ok: false, method: 'none' };
+}
+"""
+
 _CONTROL_PLAYBACK_JS = r"""
-({ action, position_seconds = null, volume_percent = null, repeat_mode = null }) => {
+async ({ action, position_seconds = null, delta_seconds = null, volume_percent = null, repeat_mode = null, playback_rate = null, playback_mode = null, autoplay = null }) => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const bar = document.querySelector('ytmusic-player-bar');
   const video = document.querySelector('video.html5-main-video, video');
-  const clickEl = (sel) => {
-    const el = (bar || document).querySelector(sel);
-    if (el) { el.click(); return true; }
+  const findClickable = (sel, root = bar || document) => {
+    const el = root ? root.querySelector(sel) : null;
+    if (!el) return null;
+    if (el.tagName === 'BUTTON') return el;
+    const innerBtn = el.querySelector('button');
+    return innerBtn || el;
+  };
+  const clickEl = (sel, root = bar || document) => {
+    const target = findClickable(sel, root);
+    if (target) { target.click(); return true; }
     return false;
   };
   let applied = false;
@@ -176,38 +468,40 @@ _CONTROL_PLAYBACK_JS = r"""
     case 'play':
       if (video) {
         if (video.paused) {
-          video.play().catch(() => clickEl('#play-pause-button, tp-yt-paper-icon-button.play-pause-button'));
+          const clicked = clickEl('#play-pause-button button, #play-pause-button');
+          if (!clicked) {
+            await video.play().catch(() => {});
+          }
         }
         applied = true;
       } else {
-        applied = clickEl('#play-pause-button, tp-yt-paper-icon-button.play-pause-button');
+        applied = clickEl('#play-pause-button button, #play-pause-button, tp-yt-paper-icon-button.play-pause-button');
       }
       break;
     case 'pause':
       if (video) {
-        video.pause();
-        applied = true;
-      } else {
-        applied = clickEl('#play-pause-button, tp-yt-paper-icon-button.play-pause-button');
-      }
-      break;
-    case 'toggle':
-      if (video) {
-        if (video.paused) {
-          video.play().catch(() => clickEl('#play-pause-button'));
-        } else {
-          video.pause();
+        if (!video.paused) {
+          const clicked = clickEl('#play-pause-button button, #play-pause-button');
+          if (!clicked) video.pause();
         }
         applied = true;
       } else {
-        applied = clickEl('#play-pause-button, tp-yt-paper-icon-button.play-pause-button');
+        applied = clickEl('#play-pause-button button, #play-pause-button, tp-yt-paper-icon-button.play-pause-button');
+      }
+      break;
+    case 'toggle':
+      applied = clickEl('#play-pause-button button, #play-pause-button, tp-yt-paper-icon-button.play-pause-button');
+      if (!applied && video) {
+        if (video.paused) await video.play().catch(() => {});
+        else video.pause();
+        applied = true;
       }
       break;
     case 'next':
-      applied = clickEl('.next-button, tp-yt-paper-icon-button.next-button, button[aria-label*="Next" i]');
+      applied = clickEl('.next-button button, yt-icon-button.next-button button, .next-button, button[aria-label="Next"]');
       break;
     case 'previous':
-      applied = clickEl('.previous-button, tp-yt-paper-icon-button.previous-button, button[aria-label*="Previous" i]');
+      applied = clickEl('.previous-button button, yt-icon-button.previous-button button, .previous-button, button[aria-label="Previous"]');
       break;
     case 'seek':
       if (video && position_seconds !== null && Number.isFinite(Number(position_seconds))) {
@@ -216,38 +510,84 @@ _CONTROL_PLAYBACK_JS = r"""
         applied = true;
       }
       break;
+    case 'rewind': {
+      const step = Number.isFinite(Number(delta_seconds)) && Number(delta_seconds) > 0 ? Number(delta_seconds) : 10;
+      const rewBtn = bar ? bar.querySelector('.rewind-button:not([hidden]) button') : null;
+      if (rewBtn && step === 10 && getComputedStyle(rewBtn.closest('yt-icon-button') || rewBtn).display !== 'none') {
+        rewBtn.click();
+        applied = true;
+      } else if (video) {
+        video.currentTime = Math.max(0, (Number(video.currentTime) || 0) - step);
+        applied = true;
+      }
+      break;
+    }
+    case 'forward': {
+      const step = Number.isFinite(Number(delta_seconds)) && Number(delta_seconds) > 0 ? Number(delta_seconds) : 10;
+      const ffBtn = bar ? bar.querySelector('.fast-forward-button:not([hidden]) button') : null;
+      if (ffBtn && step === 30 && getComputedStyle(ffBtn.closest('yt-icon-button') || ffBtn).display !== 'none') {
+        ffBtn.click();
+        applied = true;
+      } else if (video) {
+        const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 99999;
+        video.currentTime = Math.min(dur, (Number(video.currentTime) || 0) + step);
+        applied = true;
+      }
+      break;
+    }
     case 'volume':
-      if (video && volume_percent !== null && Number.isFinite(Number(volume_percent))) {
-        const pct = Math.max(0, Math.min(100, Number(volume_percent)));
-        video.volume = pct / 100.0;
-        if (pct > 0 && video.muted) video.muted = false;
+      if (volume_percent !== null && Number.isFinite(Number(volume_percent))) {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(volume_percent))));
         const slider = bar ? bar.querySelector('#volume-slider, tp-yt-paper-slider.volume-slider') : null;
         if (slider) {
           try {
             slider.value = pct;
+            if ('immediateValue' in slider) slider.immediateValue = pct;
+            slider.dispatchEvent(new CustomEvent('immediate-value-changed', { detail: { value: pct }, bubbles: true, composed: true }));
+            slider.dispatchEvent(new CustomEvent('value-change', { detail: { value: pct }, bubbles: true, composed: true }));
             slider.dispatchEvent(new Event('change', { bubbles: true }));
           } catch (_) {}
+        }
+        if (video) {
+          video.volume = pct / 100.0;
+          if (pct > 0 && video.muted) {
+            const unmuteBtn = bar ? bar.querySelector('.volume button[aria-label="Unmute"]') : null;
+            if (unmuteBtn) unmuteBtn.click();
+            else video.muted = false;
+          }
         }
         applied = true;
       }
       break;
-    case 'mute':
-      if (video) { video.muted = true; applied = true; }
-      else { applied = clickEl('.volume, button[aria-label*="Mute" i]'); }
+    case 'mute': {
+      const muteBtn = bar ? bar.querySelector('.volume button[aria-label="Mute"]') : null;
+      if (muteBtn) { muteBtn.click(); applied = true; }
+      else if (video) { video.muted = true; applied = true; }
       break;
-    case 'unmute':
-      if (video) { video.muted = false; applied = true; }
-      else { applied = clickEl('.volume, button[aria-label*="Unmute" i]'); }
+    }
+    case 'unmute': {
+      const unmuteBtn = bar ? bar.querySelector('.volume button[aria-label="Unmute"]') : null;
+      if (unmuteBtn) { unmuteBtn.click(); applied = true; }
+      else if (video) { video.muted = false; applied = true; }
       break;
+    }
     case 'toggle_mute':
-      if (video) { video.muted = !video.muted; applied = true; }
-      else { applied = clickEl('.volume, button[aria-label*="Mute" i]'); }
+      applied = clickEl('.volume button, yt-icon-button.volume button, button[aria-label="Mute"], button[aria-label="Unmute"]');
+      if (!applied && video) { video.muted = !video.muted; applied = true; }
       break;
     case 'shuffle':
-      applied = clickEl('.shuffle, yt-icon-button.shuffle, button[aria-label*="Shuffle" i]');
+      applied = clickEl('.shuffle button, yt-icon-button.shuffle button, #expand-shuffle button, button[aria-label="Shuffle"]');
       break;
     case 'repeat': {
-      const btn = (bar || document).querySelector('.repeat, yt-icon-button.repeat, button[aria-label*="Repeat" i]');
+      const btn = findClickable('.repeat button, yt-icon-button.repeat button, #expand-repeat button, button[aria-label*="Repeat" i]');
+      const readRep = () => {
+        const attr = bar ? String(bar.getAttribute('repeat-mode') || '').toUpperCase() : '';
+        if (attr === 'ONE') return 'one';
+        if (attr === 'ALL') return 'all';
+        if (attr === 'NONE') return 'off';
+        const lbl = btn ? String(btn.getAttribute('aria-label') || btn.getAttribute('title') || '').toLowerCase() : '';
+        return lbl.includes('one') ? 'one' : (lbl.includes('all') ? 'all' : 'off');
+      };
       if (btn) {
         if (!repeat_mode) {
           btn.click();
@@ -255,10 +595,9 @@ _CONTROL_PLAYBACK_JS = r"""
         } else {
           const want = String(repeat_mode).toLowerCase();
           for (let i = 0; i < 3; i++) {
-            const lbl = String(btn.getAttribute('title') || btn.getAttribute('aria-label') || '').toLowerCase();
-            const cur = lbl.includes('one') ? 'one' : (lbl.includes('all') ? 'all' : 'off');
-            if (cur === want) { applied = true; break; }
+            if (readRep() === want) { applied = true; break; }
             btn.click();
+            await sleep(160);
           }
           applied = true;
         }
@@ -266,23 +605,111 @@ _CONTROL_PLAYBACK_JS = r"""
       break;
     }
     case 'like':
-      applied = clickEl('ytmusic-like-button-renderer .like, #button-shape-like button, button[aria-label*="Like" i]');
+      applied = clickEl('#button-shape-like button, ytmusic-like-button-renderer .like button, button[aria-label="Like"]');
       break;
     case 'dislike':
-      applied = clickEl('ytmusic-like-button-renderer .dislike, #button-shape-dislike button, button[aria-label*="Dislike" i]');
+      applied = clickEl('#button-shape-dislike button, ytmusic-like-button-renderer .dislike button, button[aria-label="Dislike"]');
       break;
     case 'unlike': {
-      const lbtn = (bar || document).querySelector('ytmusic-like-button-renderer .like, #button-shape-like button');
-      const dbtn = (bar || document).querySelector('ytmusic-like-button-renderer .dislike, #button-shape-dislike button');
-      if (lbtn && lbtn.getAttribute('aria-pressed') === 'true') { lbtn.click(); applied = true; }
-      else if (dbtn && dbtn.getAttribute('aria-pressed') === 'true') { dbtn.click(); applied = true; }
-      else { applied = true; note = 'already indifferent'; }
+      const lr = bar ? bar.querySelector('ytmusic-like-button-renderer') : null;
+      const st = lr ? String(lr.getAttribute('like-status') || '').toUpperCase() : '';
+      const lbtn = findClickable('#button-shape-like button, ytmusic-like-button-renderer .like button, button[aria-label="Like"]');
+      const dbtn = findClickable('#button-shape-dislike button, ytmusic-like-button-renderer .dislike button, button[aria-label="Dislike"]');
+      if (st === 'LIKE' || (lbtn && lbtn.getAttribute('aria-pressed') === 'true')) {
+        if (lbtn) { lbtn.click(); applied = true; }
+      } else if (st === 'DISLIKE' || (dbtn && dbtn.getAttribute('aria-pressed') === 'true')) {
+        if (dbtn) { dbtn.click(); applied = true; }
+      } else {
+        applied = true;
+        note = 'already indifferent';
+      }
+      break;
+    }
+    case 'playback_rate': {
+      const rate = Number(playback_rate);
+      if (video && Number.isFinite(rate) && rate >= 0.25 && rate <= 2.5) {
+        video.playbackRate = rate;
+        applied = true;
+      }
+      break;
+    }
+    case 'playback_mode': {
+      const av = document.querySelector('ytmusic-av-toggle');
+      if (av && !av.hasAttribute('toggle-disabled')) {
+        const curVideo = String(av.getAttribute('playback-mode') || '').toUpperCase().includes('OMV');
+        const want = String(playback_mode || 'toggle').toLowerCase();
+        const targetIsVideo = want === 'video' ? true : (want === 'song' ? false : !curVideo);
+        const btn = av.querySelector(targetIsVideo ? '.video-button' : '.song-button');
+        if (btn) { btn.click(); applied = true; }
+        else { note = 'av toggle button unavailable'; }
+      } else {
+        note = 'Song/Video toggle unavailable for this track';
+      }
+      break;
+    }
+    case 'autoplay': {
+      const am = document.querySelector('#automix, ytmusic-tab-renderer tp-yt-paper-toggle-button');
+      if (am) {
+        const cur = typeof am.checked === 'boolean' ? am.checked : am.getAttribute('aria-pressed') === 'true';
+        const want = autoplay === null || autoplay === undefined ? !cur : Boolean(autoplay);
+        if (cur !== want) am.click();
+        applied = true;
+      } else {
+        note = 'Autoplay toggle not found in DOM';
+      }
       break;
     }
     default:
       note = 'unknown action';
   }
   return { applied, action, note };
+}
+"""
+
+_ADD_TO_PLAYLIST_INNERTUBE_JS = r"""
+async ({ playlist_id, video_id }) => {
+  const pid = String(playlist_id || '').replace(/^VL/, '').trim();
+  const vid = String(video_id || '').trim();
+  if (!pid || !vid) return { ok: false, error: 'Missing playlist_id or video_id' };
+  try {
+    const ytcfg = window.ytcfg;
+    const apiKey = ytcfg && typeof ytcfg.get === 'function' ? ytcfg.get('INNERTUBE_API_KEY') : '';
+    const ctx = ytcfg && typeof ytcfg.get === 'function' ? ytcfg.get('INNERTUBE_CONTEXT') : null;
+    const cookieMatch = document.cookie.match(/(?:^|;\s*)(?:__Secure-3PAPISID|SAPISID)=([^;]+)/);
+    if (!apiKey || !ctx || !cookieMatch || !window.crypto || !window.crypto.subtle) {
+      return { ok: false, error: 'YouTube Music session context unavailable' };
+    }
+    const sapisid = decodeURIComponent(cookieMatch[1]);
+    const ts = Math.floor(Date.now() / 1000);
+    const origin = window.location.origin || 'https://music.youtube.com';
+    const data = new TextEncoder().encode(`${ts} ${sapisid} ${origin}`);
+    const digestBuf = await window.crypto.subtle.digest('SHA-1', data);
+    const hashHex = Array.from(new Uint8Array(digestBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    const resp = await fetch(`/youtubei/v1/browse/edit_playlist?key=${encodeURIComponent(apiKey)}&prettyPrint=false`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `SAPISIDHASH ${ts}_${hashHex}`,
+        'X-Origin': origin,
+        'X-Goog-AuthUser': String(ytcfg.get('SESSION_INDEX') || '0'),
+      },
+      body: JSON.stringify({
+        context: ctx,
+        playlistId: pid,
+        actions: [{ action: 'ACTION_ADD_VIDEO', addedVideoId: vid, dedupeOption: 'DEDUPE_OPTION_CHECK' }],
+      }),
+    });
+    const text = await resp.text();
+    let parsed = {};
+    try { parsed = JSON.parse(text); } catch (_) {}
+    if (resp.ok && !parsed.error) {
+      return { ok: true, status_code: resp.status, playlist_id: pid, video_id: vid };
+    }
+    return { ok: false, status_code: resp.status, error: (parsed.error && parsed.error.message) || `HTTP ${resp.status}` };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
 }
 """
 
@@ -503,12 +930,14 @@ class MusicController:
         self._ytmusic_search = ytmusic_search_fn
         self._state_lock = threading.RLock()
         self._auto_advance = True
+        self._sync_to_ytmusic = True
         self._listeners: list[Callable[[dict[str, Any]], None]] = []
         self._cached_state: dict[str, Any] = {
             "connected": False,
             "transport": "none",
             "signed_in": False,
             "video_id": "",
+            "playlist_id": "",
             "title": "",
             "artist": "",
             "album": "",
@@ -521,14 +950,20 @@ class MusicController:
             "progress_text": "0:00 / 0:00",
             "volume_percent": 100,
             "muted": False,
+            "playback_rate": 1.0,
+            "playback_mode": "song",
+            "av_toggle_available": False,
+            "ytmusic_autoplay": None,
             "repeat_mode": "off",
             "shuffle": False,
             "like_status": "indifferent",
             "up_next": [],
+            "up_next_source": "none",
             "inferred_from_clue": "",
             "requested_by": "",
             "updated_at": "",
         }
+        self._preferred_bridge_session_id: str = ""
 
     # ── Event Subscribers (SSE Dashboard Broadcast) ──
 
@@ -573,6 +1008,43 @@ class MusicController:
 
     # ── Live Browser Session Execution (TWiN's Bridge First -> Persistent Chrome CDP Fallback) ──
 
+    def _find_open_ytmusic_bridge_tab(self, eff_browser: str) -> tuple[TwinBridgeClient, Any, dict[str, Any]] | None:
+        """Scan active TWiN's Bridge sessions (preferred session & browser first) for an already-open YouTube Music tab."""
+        from .twin_bridge_client import TwinBridgePage
+
+        st = get_twin_bridge_status(mcp_id=SERVICE_ID, timeout=1.0)
+        sessions = [
+            s for s in (st.get("sessions") or [])
+            if isinstance(s, dict) and not s.get("paused") and s.get("sse_connected", True) and s.get("session_id")
+        ]
+        if not sessions:
+            return None
+
+        pref_sid = self._preferred_bridge_session_id
+        def _rank(s: dict[str, Any]) -> tuple[int, int]:
+            sid = str(s.get("session_id") or "")
+            br = str(s.get("browser") or "").lower()
+            return (0 if (pref_sid and sid == pref_sid) else 1, 0 if br == eff_browser else 1)
+
+        for s in sorted(sessions, key=_rank):
+            sid = str(s.get("session_id") or "")
+            client = TwinBridgeClient(
+                mcp_id=SERVICE_ID,
+                session_id=sid,
+                browser_id=str(s.get("browser") or eff_browser),
+                profile_directory=str(s.get("profile_directory") or ""),
+            )
+            try:
+                tabs_res = client.dispatch("tabs.list", {}, timeout=1.5) or {}
+            except Exception:
+                continue
+            for t in tabs_res.get("tabs") or []:
+                if YTMUSIC_ORIGIN in str(t.get("url") or "").lower() and t.get("id"):
+                    self._preferred_bridge_session_id = sid
+                    page = TwinBridgePage(client, int(t["id"]), initial_url=str(t.get("url") or ""))
+                    return client, page, s
+        return None
+
     def _run_on_music_page(
         self,
         action_fn: Callable[[Any, str], Any],
@@ -582,12 +1054,39 @@ class MusicController:
         browser_id: str = "",
         activate: bool = False,
         wake_if_closed: bool = True,
+        existing_only: bool = False,
     ) -> tuple[Any, str]:
         """Run `action_fn(page, transport)` against a live `music.youtube.com` tab."""
         eff_browser = (browser_id or load_preferred_browser(self.vault.config_dir) or "chrome").strip().lower()
 
         # 1. Prefer TWiN's Bridge MV3 Extension (zero CDP prompts, zero Chrome freeze)
         try:
+            # First scan ALL active Bridge sessions for an already-open YouTube Music tab
+            # (critical when multiple Chrome profiles are open simultaneously!)
+            found = self._find_open_ytmusic_bridge_tab(eff_browser)
+            if found is not None:
+                _client, page, _sess = found
+                if activate:
+                    try:
+                        page.bring_to_front()
+                    except Exception:
+                        pass
+                try:
+                    page.set_indicator(status_text, mode="active", service_name="Roshi Google Music")
+                except Exception:
+                    pass
+                try:
+                    result = action_fn(page, "twin_bridge")
+                finally:
+                    try:
+                        page.set_indicator("Connected · Listening", mode="watching", service_name="Roshi Google Music")
+                    except Exception:
+                        pass
+                return result, "twin_bridge"
+
+            if existing_only:
+                raise RuntimeError("No open YouTube Music tab found in browser.")
+
             sess = ensure_twin_bridge_session(
                 target_url,
                 browser_id=eff_browser,
@@ -596,9 +1095,10 @@ class MusicController:
                 raise_if_installed=True,
             )
             if sess is not None:
+                self._preferred_bridge_session_id = str(sess.get("session_id") or "")
                 client = TwinBridgeClient(
                     mcp_id=SERVICE_ID,
-                    session_id=str(sess.get("session_id") or ""),
+                    session_id=self._preferred_bridge_session_id,
                     browser_id=str(sess.get("browser") or eff_browser),
                     profile_directory=str(sess.get("profile_directory") or ""),
                 )
@@ -621,8 +1121,15 @@ class MusicController:
             raise
         except TwinBridgeUnavailableError:
             pass
+        except RuntimeError:
+            if existing_only:
+                raise
         except Exception:
-            pass
+            if existing_only:
+                raise
+
+        if existing_only:
+            raise RuntimeError("No live YouTube Music browser session connected.")
 
         # 2. Fallback: Persistent Live Chrome Profile CDP Bridge
         bridge = get_music_cdp_bridge()
@@ -713,6 +1220,28 @@ class MusicController:
         except Exception as exc:
             return {"status": "error", "error": str(exc)}
 
+    def has_listeners(self) -> bool:
+        with self._state_lock:
+            return bool(self._listeners)
+
+    def _reconcile_jukebox_with_now_playing(self, snap: dict[str, Any]) -> bool:
+        """Align jukebox_queue 'playing' state with whatever video_id YouTube Music is actually playing."""
+        cur_vid = str(snap.get("video_id") or "").strip()
+        if not cur_vid:
+            return False
+        changed = False
+        items = self.vault.queue_list()
+        for q in items:
+            if q.get("status") == "playing" and str(q.get("video_id") or "").strip() != cur_vid:
+                self.vault.queue_mark_status(int(q["id"]), "played")
+                changed = True
+            elif q.get("status") == "queued" and str(q.get("video_id") or "").strip() == cur_vid:
+                self.vault.queue_mark_status(int(q["id"]), "playing")
+                changed = True
+        if changed:
+            self._emit_event("queue", {"items": self.vault.queue_list()})
+        return changed
+
     def get_now_playing(self, *, live_refresh: bool = True) -> dict[str, Any]:
         """Return live Now Playing state (refreshing from YouTube Music tab when connected)."""
         if not live_refresh:
@@ -729,11 +1258,22 @@ class MusicController:
                 status_text="Syncing player state…",
                 activate=False,
                 wake_if_closed=False,
+                existing_only=True,
             )
-            # Enrich up_next via Innertube if DOM drawer isn't expanded
+            # Enrich up_next via Innertube if live store/DOM didn't yield tracks
             if snap.get("video_id") and not snap.get("up_next"):
-                snap["up_next"] = fetch_up_next(snap["video_id"], limit=12)
-            return self._update_cached_state(snap)
+                cookies = self._try_get_live_cookies()
+                snap["up_next"] = fetch_up_next(
+                    snap["video_id"],
+                    playlist_id=str(snap.get("playlist_id") or ""),
+                    limit=20,
+                    cookies=cookies,
+                )
+                if snap["up_next"]:
+                    snap["up_next_source"] = "innertube_next"
+            updated = self._update_cached_state(snap)
+            self._reconcile_jukebox_with_now_playing(updated)
+            return updated
         except Exception:
             return self.get_cached_state()
 
@@ -875,7 +1415,15 @@ class MusicController:
             "transport": transport_used,
         }
         if not state_patch.get("up_next") and state_patch.get("video_id"):
-            state_patch["up_next"] = fetch_up_next(state_patch["video_id"], playlist_id=pid, limit=12)
+            cookies = self._try_get_live_cookies()
+            state_patch["up_next"] = fetch_up_next(
+                state_patch["video_id"],
+                playlist_id=str(state_patch.get("playlist_id") or pid),
+                limit=20,
+                cookies=cookies,
+            )
+            if state_patch["up_next"]:
+                state_patch["up_next_source"] = "innertube_next"
 
         updated = self._update_cached_state(state_patch)
         self.vault.record_play(
@@ -925,15 +1473,13 @@ class MusicController:
         """Smart search/infer + play (or queue) entry point used by MCP tools, CLI, and Dashboard."""
         if video_id or (playlist_id and not query):
             if queue_only and video_id:
-                item = self.vault.queue_add(
+                return self.add_to_queue(
                     video_id=video_id,
                     title=query or video_id,
                     requested_by=requested_by,
                     client_origin=client_origin,
                     play_next=play_next,
                 )
-                self._emit_event("queue", {"items": self.vault.queue_list()})
-                return {"status": "queued", "queue_item": item}
             return self.play_track_by_id(
                 video_id=video_id,
                 playlist_id=playlist_id,
@@ -977,7 +1523,7 @@ class MusicController:
 
         clue_label = q if inference_result is not None else ""
         if queue_only:
-            item = self.vault.queue_add(
+            q_res = self.add_to_queue(
                 video_id=chosen["video_id"],
                 title=chosen.get("title", ""),
                 artist=chosen.get("artist", ""),
@@ -991,19 +1537,11 @@ class MusicController:
                 inferred_from_clue=clue_label,
                 play_next=play_next,
             )
-            self.vault.log_activity(
-                actor=requested_by,
-                action="queue",
-                detail=f"{chosen.get('title')} — {chosen.get('artist')}".strip(" —"),
-                origin=client_origin,
-            )
-            self._emit_event("queue", {"items": self.vault.queue_list()})
             return {
-                "status": "queued",
+                **q_res,
                 "inferred": inference_result is not None,
                 "confidence": chosen.get("confidence"),
                 "reasoning": chosen.get("reasoning", ""),
-                "queue_item": item,
                 "alternatives": alternatives,
             }
 
@@ -1033,15 +1571,23 @@ class MusicController:
         action: str,
         *,
         position_seconds: int | None = None,
+        delta_seconds: int | None = None,
         volume_percent: int | None = None,
         repeat_mode: str | None = None,
+        playback_rate: float | None = None,
+        playback_mode: str | None = None,
+        autoplay: bool | None = None,
+        video_id: str = "",
         actor: str = "host",
         client_origin: str = "local",
     ) -> dict[str, Any]:
-        """Execute a live transport/volume/like/shuffle/repeat control on YouTube Music."""
+        """Execute a live transport/volume/like/shuffle/repeat/speed/AV/autoplay/radio control on YouTube Music."""
         act = (action or "").strip().lower()
         if act not in VALID_PLAYBACK_ACTIONS:
             raise ValueError(f"Unsupported playback action {action!r}. Valid: {', '.join(VALID_PLAYBACK_ACTIONS)}")
+
+        if act == "start_radio":
+            return self.start_radio(video_id=video_id, requested_by=actor, client_origin=client_origin)
 
         # When clicking 'next' and the shared intranet jukebox queue has a waiting track, play it!
         if act == "next":
@@ -1070,11 +1616,16 @@ class MusicController:
                     {
                         "action": act,
                         "position_seconds": position_seconds,
+                        "delta_seconds": delta_seconds,
                         "volume_percent": volume_percent,
                         "repeat_mode": repeat_mode,
+                        "playback_rate": playback_rate,
+                        "playback_mode": playback_mode,
+                        "autoplay": autoplay,
                     },
                 ) or {}
-                page.wait_for_timeout(350)
+                wait_ms = 550 if act in ("like", "dislike", "unlike", "repeat", "shuffle", "playback_mode", "autoplay", "next", "previous") else 300
+                page.wait_for_timeout(wait_ms)
                 snap = page.evaluate(_READ_NOW_PLAYING_JS) or {}
                 snap["transport"] = transport
                 return {"control": ctrl_res, "now_playing": snap}
@@ -1085,13 +1636,16 @@ class MusicController:
                 status_text=f"Action: {act}",
                 activate=False,
                 wake_if_closed=False,
+                existing_only=True,
             )
             updated = self._update_cached_state(res["now_playing"])
+            self._reconcile_jukebox_with_now_playing(updated)
             self.vault.log_activity(actor=actor, action=act, detail=f"via {transport}", origin=client_origin)
             return {
                 "status": "ok",
                 "action": act,
                 "applied": bool((res.get("control") or {}).get("applied", True)),
+                "note": str((res.get("control") or {}).get("note") or ""),
                 "transport": transport,
                 "now_playing": updated,
             }
@@ -1113,6 +1667,8 @@ class MusicController:
                 patch["muted"] = False
             elif act == "seek" and position_seconds is not None:
                 patch["current_seconds"] = max(0, int(position_seconds))
+            elif act == "playback_rate" and playback_rate is not None:
+                patch["playback_rate"] = float(playback_rate)
             updated = self._update_cached_state(patch) if patch else self.get_cached_state()
             return {
                 "status": "browser_not_connected",
@@ -1121,6 +1677,82 @@ class MusicController:
                 "error": str(exc),
                 "now_playing": updated,
             }
+
+    def start_radio(
+        self,
+        *,
+        video_id: str = "",
+        requested_by: str = "host",
+        client_origin: str = "local",
+    ) -> dict[str, Any]:
+        """Start YouTube Music's official song radio mix (`RDAMVM<video_id>`) from the current or specified track."""
+        cur = self.get_cached_state()
+        vid = (video_id or str(cur.get("video_id") or "")).strip()
+        if not vid:
+            return {"status": "missing_video_id", "error": "No track currently playing or video_id specified."}
+        radio_pid = f"RDAMVM{vid}"
+        res = self.play_track_by_id(
+            video_id=vid,
+            playlist_id=radio_pid,
+            title=str(cur.get("title") or vid),
+            artist=str(cur.get("artist") or ""),
+            thumbnail_url=str(cur.get("thumbnail_url") or ""),
+            requested_by=requested_by,
+            client_origin=client_origin,
+        )
+        res["radio_playlist_id"] = radio_pid
+        return res
+
+    def get_lyrics(self, video_id: str = "") -> dict[str, Any]:
+        """Fetch official YouTube Music lyrics for the active or specified `video_id`."""
+        vid = (video_id or str(self._cached_state.get("video_id") or "")).strip()
+        if not vid:
+            snap = self.get_now_playing(live_refresh=True)
+            vid = str(snap.get("video_id") or "").strip()
+        cookies = self._try_get_live_cookies()
+        return fetch_track_lyrics(vid, cookies=cookies)
+
+    def get_related(self, video_id: str = "", *, limit: int = 12) -> dict[str, Any]:
+        """Fetch YouTube Music 'Related' tracks & playlists for the active or specified `video_id`."""
+        vid = (video_id or str(self._cached_state.get("video_id") or "")).strip()
+        if not vid:
+            snap = self.get_now_playing(live_refresh=True)
+            vid = str(snap.get("video_id") or "").strip()
+        cookies = self._try_get_live_cookies()
+        return fetch_related_tracks(vid, limit=limit, cookies=cookies)
+
+    def add_track_to_playlist(
+        self,
+        playlist_id: str,
+        video_id: str = "",
+        *,
+        actor: str = "host",
+        client_origin: str = "local",
+    ) -> dict[str, Any]:
+        """Save the active or specified `video_id` into one of the user's YouTube Music playlists (zero interruption)."""
+        pid = (playlist_id or "").strip().removeprefix("VL")
+        vid = (video_id or str(self._cached_state.get("video_id") or "")).strip()
+        if not pid or not vid:
+            return {"status": "error", "error": "Both playlist_id and video_id (or an active playing track) are required."}
+        try:
+            def _add(page: Any, transport: str) -> dict[str, Any]:
+                res = page.evaluate(_ADD_TO_PLAYLIST_INNERTUBE_JS, {"playlist_id": pid, "video_id": vid}) or {}
+                return {**res, "transport": transport}
+
+            res, transport = self._run_on_music_page(
+                _add,
+                target_url=YTMUSIC_HOME_URL,
+                status_text="Saving track to playlist…",
+                activate=False,
+                wake_if_closed=False,
+                existing_only=True,
+            )
+            if res.get("ok"):
+                self.vault.log_activity(actor=actor, action="save_to_playlist", detail=f"{vid} -> {pid}", origin=client_origin)
+                return {"status": "saved", "playlist_id": pid, "video_id": vid, "transport": transport}
+            return {"status": "failed", "playlist_id": pid, "video_id": vid, "error": res.get("error") or "Failed to save track to playlist."}
+        except Exception as exc:
+            return {"status": "error", "playlist_id": pid, "video_id": vid, "error": str(exc)}
 
     def list_playlists(self) -> dict[str, Any]:
         """Fetch the user's YouTube Music library playlists from the live browser tab."""
@@ -1319,13 +1951,233 @@ class MusicController:
                 "error": str(exc),
             }
 
-    # ── Shared Intranet Jukebox Queue Management ──
+    # ── Shared Intranet Jukebox Queue Management & Live YouTube Music Queue Sync ──
 
-    def get_queue(self) -> dict[str, Any]:
+    def _compute_queue_sync_summary(self, jukebox_items: list[dict[str, Any]], up_next_items: list[dict[str, Any]]) -> dict[str, Any]:
+        queued_vids = [str(q.get("video_id") or "").strip() for q in jukebox_items if q.get("status") == "queued" and q.get("video_id")]
+        yt_vids = {str(t.get("video_id") or "").strip() for t in up_next_items if t.get("video_id")}
+        synced_vids = [v for v in queued_vids if v in yt_vids]
+        missing_vids = [v for v in queued_vids if v not in yt_vids]
+        source = str(self._cached_state.get("up_next_source") or "none")
+        connected = bool(self._cached_state.get("connected"))
+        in_sync = bool(connected and source in ("ytmusic_live_store", "ytmusic_dom") and not missing_vids)
+        return {
+            "connected": connected,
+            "sync_to_ytmusic": self._sync_to_ytmusic,
+            "up_next_source": source,
+            "in_sync": in_sync,
+            "jukebox_queued_count": len(queued_vids),
+            "jukebox_in_ytmusic_count": len(synced_vids),
+            "jukebox_pending_push_count": len(missing_vids),
+            "ytmusic_queue_count": len(up_next_items),
+        }
+
+    def push_track_to_ytmusic_queue(self, video_id: str, *, play_next: bool = False) -> dict[str, Any]:
+        """Best-effort push of a `video_id` directly into the live YouTube Music browser queue."""
+        vid = (video_id or "").strip()
+        if not vid:
+            return {"synced": False, "method": "none", "error": "Missing video_id"}
+        try:
+            def _push(page: Any, transport: str) -> dict[str, Any]:
+                res = page.evaluate(_ADD_TO_YTMUSIC_QUEUE_JS, {"video_id": vid, "play_next": bool(play_next)}) or {}
+                snap = page.evaluate(_READ_NOW_PLAYING_JS) or {}
+                snap["transport"] = transport
+                return {"push": res, "now_playing": snap, "transport": transport}
+
+            out, transport = self._run_on_music_page(
+                _push,
+                target_url=YTMUSIC_HOME_URL,
+                status_text="Syncing track to YouTube Music queue…",
+                activate=False,
+                wake_if_closed=False,
+                existing_only=True,
+            )
+            push_res = out.get("push") or {}
+            snap = out.get("now_playing") or {}
+            if snap:
+                self._update_cached_state(snap)
+            return {
+                "synced": bool(push_res.get("ok")),
+                "verified_in_queue": bool(push_res.get("verified_in_queue")),
+                "method": str(push_res.get("method") or "none"),
+                "transport": transport,
+                "error": str(push_res.get("error") or ""),
+            }
+        except Exception as exc:
+            return {"synced": False, "verified_in_queue": False, "method": "offline", "error": str(exc)}
+
+    def add_to_queue(
+        self,
+        *,
+        video_id: str,
+        title: str,
+        artist: str = "",
+        album: str = "",
+        duration_text: str = "",
+        duration_seconds: int = 0,
+        thumbnail_url: str = "",
+        url: str = "",
+        requested_by: str = "host",
+        client_origin: str = "local",
+        inferred_from_clue: str = "",
+        play_next: bool = False,
+        sync_to_ytmusic: bool | None = None,
+    ) -> dict[str, Any]:
+        """Add a track to the Shared Jukebox Queue and (when connected) push it into YouTube Music's live queue."""
+        item = self.vault.queue_add(
+            video_id=video_id,
+            title=title,
+            artist=artist,
+            album=album,
+            duration_text=duration_text,
+            duration_seconds=duration_seconds,
+            thumbnail_url=thumbnail_url,
+            url=url,
+            requested_by=requested_by,
+            client_origin=client_origin,
+            inferred_from_clue=inferred_from_clue,
+            play_next=play_next,
+        )
+        should_sync = self._sync_to_ytmusic if sync_to_ytmusic is None else bool(sync_to_ytmusic)
+        sync_res = (
+            self.push_track_to_ytmusic_queue(item["video_id"], play_next=play_next)
+            if should_sync
+            else {"synced": False, "verified_in_queue": False, "method": "disabled"}
+        )
+        detail = f"{item['title']} — {item['artist']}".strip(" —")
+        if sync_res.get("synced"):
+            detail += " [synced to YT Music]"
+        self.vault.log_activity(actor=requested_by, action="queue", detail=detail, origin=client_origin)
+        self._emit_event("queue", {"items": self.vault.queue_list(), "ytmusic_synced": bool(sync_res.get("synced"))})
+        return {
+            "status": "queued",
+            "queue_item": item,
+            "ytmusic_synced": bool(sync_res.get("synced")),
+            "ytmusic_verified": bool(sync_res.get("verified_in_queue")),
+            "ytmusic_sync_method": sync_res.get("method", "none"),
+            "ytmusic_sync_error": sync_res.get("error", ""),
+        }
+
+    def sync_queue(self, *, direction: str = "both") -> dict[str, Any]:
+        """Sync the Shared Jukebox Queue with YouTube Music's live browser queue (`pull`, `push`, or `both`)."""
+        mode = (direction or "both").strip().lower()
+        if mode not in ("pull", "push", "both"):
+            mode = "both"
+
+        snap = self.get_now_playing(live_refresh=True)
+        pushed_ids: list[str] = []
+        failed_ids: list[str] = []
+
+        if mode in ("push", "both") and snap.get("connected"):
+            yt_vids = {str(t.get("video_id") or "").strip() for t in (snap.get("up_next") or []) if t.get("video_id")}
+            if snap.get("video_id"):
+                yt_vids.add(str(snap["video_id"]).strip())
+            queued = [q for q in self.vault.queue_list() if q.get("status") == "queued"]
+            for q in queued:
+                vid = str(q.get("video_id") or "").strip()
+                if not vid or vid in yt_vids:
+                    continue
+                res = self.push_track_to_ytmusic_queue(vid, play_next=False)
+                if res.get("synced"):
+                    pushed_ids.append(vid)
+                    yt_vids.add(vid)
+                else:
+                    failed_ids.append(vid)
+            if pushed_ids:
+                snap = self.get_now_playing(live_refresh=True)
+
+        jukebox = self.vault.queue_list()
+        up_next = list(snap.get("up_next") or [])
+        summary = self._compute_queue_sync_summary(jukebox, up_next)
+        self._emit_event("queue", {"items": jukebox, "sync": summary})
+        return {
+            "status": "synced" if snap.get("connected") else "browser_not_connected",
+            "direction": mode,
+            "pushed_count": len(pushed_ids),
+            "pushed_video_ids": pushed_ids,
+            "failed_video_ids": failed_ids,
+            "sync": summary,
+            "auto_advance": self._auto_advance,
+            "jukebox_queue": jukebox,
+            "ytmusic_up_next": up_next,
+            "now_playing": snap,
+        }
+
+    def play_up_next_item(
+        self,
+        *,
+        video_id: str = "",
+        queue_index: int = -1,
+        title: str = "",
+        artist: str = "",
+        thumbnail_url: str = "",
+        requested_by: str = "host",
+        client_origin: str = "local",
+    ) -> dict[str, Any]:
+        """Jump to a track in YouTube Music's live Up Next queue without wiping the queue when possible."""
+        vid = (video_id or "").strip()
+        idx = int(queue_index) if queue_index is not None else -1
+        if idx >= 0 or vid:
+            try:
+                def _jump(page: Any, transport: str) -> dict[str, Any]:
+                    jump_res = page.evaluate(_PLAY_QUEUE_INDEX_JS, {"video_id": vid, "queue_index": idx}) or {}
+                    if not jump_res.get("ok"):
+                        return {"jumped": False, "jump": jump_res}
+                    page.wait_for_timeout(600)
+                    snap = page.evaluate(_READ_NOW_PLAYING_JS) or {}
+                    snap["transport"] = transport
+                    return {"jumped": True, "jump": jump_res, "now_playing": snap, "transport": transport}
+
+                out, transport = self._run_on_music_page(
+                    _jump,
+                    target_url=YTMUSIC_HOME_URL,
+                    status_text=f"Jumping to queue track: {title or vid}",
+                    activate=False,
+                    wake_if_closed=False,
+                    existing_only=True,
+                )
+                if out.get("jumped") and out.get("now_playing"):
+                    updated = self._update_cached_state(out["now_playing"])
+                    self._reconcile_jukebox_with_now_playing(updated)
+                    self.vault.log_activity(
+                        actor=requested_by,
+                        action="play",
+                        detail=f"{updated.get('title') or title} — {updated.get('artist') or artist}".strip(" —"),
+                        origin=client_origin,
+                    )
+                    self._emit_event("queue", {"items": self.vault.queue_list()})
+                    return {
+                        "status": "playing",
+                        "transport": transport,
+                        "method": (out.get("jump") or {}).get("method", "queue_jump"),
+                        "now_playing": updated,
+                    }
+            except Exception:
+                pass
+
+        # Fallback: play_track_by_id while preserving active playlist_id if present
+        active_pid = str(self._cached_state.get("playlist_id") or "")
+        return self.play_track_by_id(
+            video_id=vid,
+            playlist_id=active_pid,
+            title=title,
+            artist=artist,
+            thumbnail_url=thumbnail_url,
+            requested_by=requested_by,
+            client_origin=client_origin,
+        )
+
+    def get_queue(self, *, live_refresh: bool = False) -> dict[str, Any]:
+        if live_refresh:
+            self.get_now_playing(live_refresh=True)
+        jukebox = self.vault.queue_list()
+        up_next = list(self._cached_state.get("up_next") or [])
         return {
             "auto_advance": self._auto_advance,
-            "jukebox_queue": self.vault.queue_list(),
-            "ytmusic_up_next": list(self._cached_state.get("up_next") or []),
+            "sync_to_ytmusic": self._sync_to_ytmusic,
+            "sync": self._compute_queue_sync_summary(jukebox, up_next),
+            "jukebox_queue": jukebox,
+            "ytmusic_up_next": up_next,
         }
 
     def set_auto_advance(self, enabled: bool) -> dict[str, Any]:
@@ -1354,14 +2206,14 @@ class MusicController:
         return res
 
     def check_auto_advance_once(self) -> dict[str, Any] | None:
-        """If auto-advance is enabled and the current track ended while Jukebox Queue has items, play next."""
-        if not self._auto_advance:
-            return None
+        """Keep live YouTube Music state synced for listeners and auto-advance Jukebox Queue when a track ends."""
         queued = [q for q in self.vault.queue_list() if q.get("status") == "queued"]
-        if not queued:
+        if not queued and not self.has_listeners():
             return None
         snap = self.get_now_playing(live_refresh=True)
         if not snap.get("connected"):
+            return None
+        if not self._auto_advance or not queued:
             return None
         dur = int(snap.get("duration_seconds") or 0)
         cur = int(snap.get("current_seconds") or 0)

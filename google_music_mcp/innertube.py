@@ -413,6 +413,148 @@ def fetch_up_next(
     return tracks[:limit]
 
 
+def _extract_next_tab_browse_ids(raw: dict[str, Any]) -> dict[str, str]:
+    """Extract `lyrics` and `related` browseIds from an Innertube `/next` response."""
+    found: dict[str, str] = {}
+
+    def _walk(node: Any, depth: int = 0) -> None:
+        if depth > 14 or ("lyrics" in found and "related" in found):
+            return
+        if isinstance(node, dict):
+            tr = node.get("tabRenderer")
+            if isinstance(tr, dict):
+                title = str(tr.get("title") or "").strip().lower()
+                bid = str(((tr.get("endpoint") or {}).get("browseEndpoint") or {}).get("browseId") or "").strip()
+                if bid:
+                    if "lyric" in title or bid.startswith("MPLYt"):
+                        found["lyrics"] = bid
+                    elif "related" in title or bid.startswith("MPTRt"):
+                        found["related"] = bid
+            for v in node.values():
+                if isinstance(v, (dict, list)):
+                    _walk(v, depth + 1)
+        elif isinstance(node, list):
+            for item in node:
+                if isinstance(item, (dict, list)):
+                    _walk(item, depth + 1)
+
+    _walk(raw)
+    return found
+
+
+def fetch_track_lyrics(
+    video_id: str,
+    *,
+    cookies: list[dict[str, Any]] | None = None,
+    timeout: float = 10.0,
+) -> dict[str, Any]:
+    """Fetch official YouTube Music lyrics for a `video_id` via Innertube `/next` + `/browse`."""
+    vid = (video_id or "").strip()
+    if not vid:
+        return {"status": "missing_video_id", "video_id": "", "lyrics": "", "source": ""}
+    try:
+        nxt = _innertube_post("next", {"videoId": vid, "isAudioOnly": True}, cookies=cookies, timeout=timeout)
+        tabs = _extract_next_tab_browse_ids(nxt)
+        bid = tabs.get("lyrics", "")
+        if not bid:
+            return {"status": "unavailable", "video_id": vid, "lyrics": "", "source": "", "message": "Lyrics not available for this track."}
+        bdata = _innertube_post("browse", {"browseId": bid}, cookies=cookies, timeout=timeout)
+    except Exception as exc:
+        return {"status": "error", "video_id": vid, "lyrics": "", "source": "", "error": str(exc)}
+
+    shelf: dict[str, Any] | None = None
+
+    def _find_shelf(node: Any, depth: int = 0) -> None:
+        nonlocal shelf
+        if depth > 14 or shelf is not None:
+            return
+        if isinstance(node, dict):
+            if isinstance(node.get("musicDescriptionShelfRenderer"), dict):
+                shelf = node["musicDescriptionShelfRenderer"]
+                return
+            for v in node.values():
+                if isinstance(v, (dict, list)):
+                    _find_shelf(v, depth + 1)
+        elif isinstance(node, list):
+            for item in node:
+                if isinstance(item, (dict, list)):
+                    _find_shelf(item, depth + 1)
+
+    _find_shelf(bdata)
+    if not shelf:
+        return {"status": "unavailable", "video_id": vid, "lyrics": "", "source": "", "message": "Lyrics not available for this track."}
+
+    lyrics_text = _runs_text(shelf.get("description"))
+    source_text = _runs_text(shelf.get("footer"))
+    if not lyrics_text:
+        return {"status": "unavailable", "video_id": vid, "lyrics": "", "source": "", "message": "Lyrics not available for this track."}
+    return {"status": "ok", "video_id": vid, "lyrics": lyrics_text, "source": source_text}
+
+
+def fetch_related_tracks(
+    video_id: str,
+    *,
+    limit: int = 12,
+    cookies: list[dict[str, Any]] | None = None,
+    timeout: float = 10.0,
+) -> dict[str, Any]:
+    """Fetch YouTube Music 'Related' songs & playlists for a `video_id` via Innertube `/next` + `/browse`."""
+    vid = (video_id or "").strip()
+    if not vid:
+        return {"status": "missing_video_id", "video_id": "", "count": 0, "tracks": []}
+    try:
+        nxt = _innertube_post("next", {"videoId": vid, "isAudioOnly": True}, cookies=cookies, timeout=timeout)
+        tabs = _extract_next_tab_browse_ids(nxt)
+        bid = tabs.get("related", "")
+        if not bid:
+            return {"status": "unavailable", "video_id": vid, "count": 0, "tracks": []}
+        bdata = _innertube_post("browse", {"browseId": bid}, cookies=cookies, timeout=timeout)
+        tracks = parse_innertube_search_response(bdata, default_type="song", limit=max(1, min(int(limit or 12), 30)))
+        seen = {t.get("video_id") or t.get("playlist_id") or t.get("browse_id") for t in tracks}
+
+        # Supplement with musicTwoRowItemRenderer cards (albums, singles, playlists, related releases)
+        def _walk_two_row(node: Any, depth: int = 0) -> None:
+            if depth > 16 or len(tracks) >= max(1, min(int(limit or 12), 30)):
+                return
+            if isinstance(node, dict):
+                tr = node.get("musicTwoRowItemRenderer")
+                if isinstance(tr, dict):
+                    title = _runs_text(tr.get("title"))
+                    sub = _runs_text(tr.get("subtitle"))
+                    vid, pid, b_id = _extract_video_and_playlist_ids(tr)
+                    key = vid or pid or b_id
+                    if title and key and key not in seen and (vid or pid):
+                        seen.add(key)
+                        tracks.append(
+                            {
+                                "video_id": vid,
+                                "playlist_id": pid,
+                                "browse_id": b_id,
+                                "title": title,
+                                "artist": sub,
+                                "album": "",
+                                "duration": "",
+                                "duration_seconds": 0,
+                                "thumbnail_url": _best_thumbnail(tr.get("thumbnailRenderer") or tr.get("thumbnail")),
+                                "result_type": "song" if vid else "playlist",
+                                "url": f"https://music.youtube.com/watch?v={vid}" if vid else f"https://music.youtube.com/playlist?list={pid}",
+                            }
+                        )
+                for v in node.values():
+                    if isinstance(v, (dict, list)):
+                        _walk_two_row(v, depth + 1)
+            elif isinstance(node, list):
+                for item in node:
+                    if isinstance(item, (dict, list)):
+                        _walk_two_row(item, depth + 1)
+
+        _walk_two_row(bdata)
+        playable = [t for t in tracks if t.get("video_id") or t.get("playlist_id")]
+        return {"status": "ok", "video_id": vid, "count": len(playable), "tracks": playable}
+    except Exception as exc:
+        return {"status": "error", "video_id": vid, "count": 0, "tracks": [], "error": str(exc)}
+
+
 def search_itunes_tracks(query: str, *, limit: int = 5, timeout: float = 5.0) -> list[dict[str, Any]]:
     """Zero-API-key iTunes Search API cross-reference for canonical song title/artist/album/year verification."""
     q = (query or "").strip()

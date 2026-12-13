@@ -90,11 +90,11 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     background: var(--bg); color: var(--text);
     font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
-  .app-shell { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+  .app-shell { display: flex; flex-direction: column; block-size: 100dvh; inline-size: 100%; overflow-x: clip; }
   .topbar {
     height: 54px; flex: 0 0 54px; display: flex; align-items: center; justify-content: space-between;
     padding: 0 14px; background: linear-gradient(90deg, #091323, #111c33);
-    border-bottom: 1px solid var(--border); gap: 10px; z-index: 20;
+    border-bottom: 1px solid var(--border); gap: 10px; z-index: 20; min-inline-size: 0;
   }
   .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .brand img { width: 32px; height: 32px; object-fit: contain; flex: 0 0 auto; }
@@ -163,11 +163,11 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   /* Top Search + Song Inference Bar inside Center Stage */
   .search-dock {
     padding: 12px 16px; border-bottom: 1px solid var(--border-soft); background: rgba(13,23,40,0.78);
-    display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto;
+    display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; inline-size: 100%;
   }
-  .search-row { display: flex; gap: 8px; align-items: center; }
+  .search-row { display: flex; gap: 8px; align-items: center; inline-size: 100%; }
   .search-input {
-    flex: 1 1 auto; background: #070e19; color: var(--text); border: 1px solid var(--border-soft);
+    flex: 1 1 auto; min-inline-size: 0; inline-size: 100%; background: #070e19; color: var(--text); border: 1px solid var(--border-soft);
     border-radius: 10px; padding: 10px 13px; font: 14px/1.3 inherit; outline: none;
   }
   .search-input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(212,168,83,0.18); }
@@ -211,9 +211,41 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   .scrubber-row input[type="range"] { flex: 1 1 auto; accent-color: var(--gold); cursor: pointer; }
   .time-lbl { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 40px; }
   .transport-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
-  .transport-group { display: flex; align-items: center; gap: 8px; }
+  .transport-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center; }
   .vol-group { display: flex; align-items: center; gap: 8px; min-width: 150px; }
   .vol-group input[type="range"] { width: 100px; accent-color: var(--cyan); cursor: pointer; }
+  .parity-bar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 12px; }
+  .av-switch {
+    display: inline-flex; border-radius: 999px; background: rgba(7,14,25,0.85);
+    border: 1px solid var(--border-soft); padding: 2px; gap: 2px;
+  }
+  .av-switch button {
+    border: none; border-radius: 999px; padding: 4px 10px; font-size: 11px; background: transparent; color: var(--muted);
+  }
+  .av-switch button.active { background: rgba(212,168,83,0.22); color: var(--gold-hi); }
+  #btnLike.active { border-color: var(--green); color: var(--green); background: rgba(52,211,153,0.18); box-shadow: 0 0 0 1px rgba(52,211,153,0.35); }
+  #btnDislike.active { border-color: var(--ruby); color: #fda4af; background: rgba(225,29,72,0.22); box-shadow: 0 0 0 1px rgba(225,29,72,0.35); }
+  .lyrics-box {
+    white-space: pre-wrap; font-size: 14px; line-height: 1.7; color: var(--text);
+    max-block-size: 420px; overflow-y: auto; overscroll-behavior: contain; padding: 6px 2px;
+  }
+  dialog.studio-dialog {
+    background: var(--panel); color: var(--text); border: 1px solid var(--gold);
+    border-radius: 16px; max-inline-size: 440px; inline-size: calc(100% - 28px);
+    padding: 18px; box-shadow: 0 24px 64px rgba(0,0,0,0.7);
+  }
+  dialog.studio-dialog:modal { overscroll-behavior: contain; }
+  dialog.studio-dialog::backdrop {
+    background: rgba(4,8,16,0.74); overflow: hidden; overscroll-behavior: contain;
+  }
+  .studio-toast {
+    position: fixed; inset-block-end: 70px; inset-inline-start: 50%; transform: translateX(-50%);
+    background: rgba(13,23,40,0.96); border: 1px solid var(--gold); color: var(--gold-hi);
+    padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 80; opacity: 0; pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+  .studio-toast.show { opacity: 1; }
 
   /* Cards & Track Rows */
   .card {
@@ -241,8 +273,23 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     padding: 9px 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px;
   }
   .q-item.playing { border-color: var(--gold); background: rgba(212,168,83,0.1); }
+  .track-row.playing { border-color: var(--gold); background: rgba(212,168,83,0.1); }
   .q-top { display: flex; align-items: center; gap: 9px; }
   .q-foot { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); gap: 6px; }
+  .q-sync-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 8px 10px; border-radius: 10px; margin-bottom: 10px;
+    background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.24); font-size: 12px; color: var(--muted);
+  }
+  .q-badge {
+    display: inline-flex; align-items: center; justify-content: center; min-inline-size: 18px; block-size: 18px;
+    padding: 0 5px; border-radius: 999px; font-size: 10px; font-weight: 800;
+    background: var(--gold); color: #08101c; margin-inline-start: 4px;
+  }
+  .inline-queue-card { display: none; }
+  body.right-collapsed .inline-queue-card,
+  body.theater-mode .inline-queue-card,
+  body.fullscreen-mode .inline-queue-card { display: block; }
   .act-item { font-size: 12px; padding: 6px 0; border-bottom: 1px solid rgba(148,163,184,0.1); color: var(--muted); }
   .act-item strong { color: var(--text); }
 
@@ -313,15 +360,37 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   .mobile-tabs { display: none; }
   @media (max-width: 900px) {
     .rail.left, .rail.right, .splitter { display: none !important; }
-    .hero-deck { grid-template-columns: 1fr; text-align: center; }
-    .art-wrap { margin: 0 auto; width: 160px; height: 160px; }
-    .np-kicker, .transport-row { justify-content: center; }
+    .topbar { padding: 0 10px; gap: 6px; }
+    .brand { flex: 1 1 auto; min-inline-size: 0; gap: 8px; }
+    .brand h1 { font-size: 14px; }
+    #hostModePill { display: none; }
+    .search-dock { padding: 8px 0; gap: 8px; inline-size: 100%; }
+    .search-row { flex-wrap: wrap; gap: 8px; inline-size: 100%; }
+    .search-row .search-input {
+      flex: 1 0 100%; inline-size: 100%; min-inline-size: 0;
+      border-radius: 0; border-inline: none; padding: 12px 14px; font-size: 16px;
+    }
+    .search-row button { flex: 1 1 0; min-block-size: 40px; }
+    .search-row button:first-of-type { margin-inline-start: 10px; }
+    .search-row button:last-of-type { margin-inline-end: 10px; }
+    .mode-tabs {
+      padding-inline: 10px; flex-wrap: nowrap; overflow-x: auto;
+      overscroll-behavior-x: contain; scrollbar-width: none;
+    }
+    .mode-tabs::-webkit-scrollbar { display: none; }
+    .mode-chip { flex: 0 0 auto; white-space: nowrap; }
+    #searchHint { display: none; }
+    .stage-body { padding: 12px 10px; }
+    .hero-deck { grid-template-columns: 1fr; text-align: center; padding: 16px 14px; gap: 14px; }
+    .art-wrap { margin: 0 auto; width: 152px; height: 152px; }
+    .np-kicker, .transport-row, .parity-bar { justify-content: center; }
     .share-grid { grid-template-columns: 1fr; }
+    .inline-queue-card { display: block; }
     .mobile-tabs {
-      display: flex; flex: 0 0 56px; border-top: 1px solid var(--border); background: #091323;
+      display: flex; flex: 0 0 58px; border-top: 1px solid var(--border); background: #091323;
       justify-content: space-around; align-items: center; padding-bottom: env(safe-area-inset-bottom);
     }
-    .mobile-tabs button { flex: 1 1 0; border: none; background: transparent; border-radius: 0; height: 100%; font-size: 12px; }
+    .mobile-tabs button { flex: 1 1 0; border: none; background: transparent; border-radius: 0; height: 100%; font-size: 12px; padding: 0 4px; }
     .mobile-tabs button.active { color: var(--gold-hi); background: rgba(212,168,83,0.12); }
     .hide-mobile { display: none !important; }
   }
@@ -356,6 +425,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       </div>
       <div class="rail-body">
         <button class="nav-item active" data-view="now">🎵 Now Playing &amp; Search</button>
+        <button class="nav-item" data-view="queue">📋 Queue &amp; Up Next <span id="navQueueCount" class="pill" style="margin-left:auto;padding:1px 6px;">0</span></button>
         <button class="nav-item" data-view="playlists">📀 Library Playlists</button>
         <button class="nav-item" data-view="history">📜 History &amp; Song Aliases</button>
         <button class="nav-item" data-view="share" id="navShare">📡 Intranet Share &amp; QR</button>
@@ -417,6 +487,10 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
                 <span id="npStatusBadge" class="pill">READY</span>
                 <span id="npTransportBadge" class="pill cyan" style="display:none;">TWiN Bridge</span>
                 <span id="npRequesterBadge" class="pill" style="display:none;"></span>
+                <div id="avSwitch" class="av-switch" style="display:none;" aria-label="Song or Video mode">
+                  <button type="button" id="btnAvSong" class="transport-ctl active" title="Audio track (Song)">Song</button>
+                  <button type="button" id="btnAvVideo" class="transport-ctl" title="Music Video">Video</button>
+                </div>
               </div>
               <h2 id="npTitle" class="np-title">Nothing Playing Yet</h2>
               <div id="npArtist" class="np-artist">Search any song or describe a clue above</div>
@@ -431,13 +505,15 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
               <div class="transport-row">
                 <div class="transport-group">
-                  <button class="icon-btn transport-ctl" data-act="shuffle" id="btnShuffle" title="Shuffle">🔀</button>
+                  <button class="icon-btn transport-ctl" data-act="shuffle" id="btnShuffle" title="Shuffle queue">🔀</button>
                   <button class="icon-btn transport-ctl" data-act="previous" title="Previous">⏮</button>
+                  <button class="icon-btn transport-ctl" data-act="rewind" title="Rewind 10s" style="font-size:11px;font-weight:800;">-10</button>
                   <button class="play-main transport-ctl" data-act="toggle" id="btnPlayPause" title="Play / Pause">▶</button>
+                  <button class="icon-btn transport-ctl" data-act="forward" title="Forward 10s" style="font-size:11px;font-weight:800;">+10</button>
                   <button class="icon-btn transport-ctl" data-act="next" title="Next">⏭</button>
-                  <button class="icon-btn transport-ctl" data-act="repeat" id="btnRepeat" title="Repeat">🔁</button>
-                  <button class="icon-btn transport-ctl" data-act="like" id="btnLike" title="Like">👍</button>
-                  <button class="icon-btn transport-ctl" data-act="dislike" id="btnDislike" title="Dislike">👎</button>
+                  <button class="icon-btn transport-ctl" data-act="repeat" id="btnRepeat" title="Repeat: Off">🔁</button>
+                  <button class="icon-btn transport-ctl" data-act="like" id="btnLike" aria-pressed="false" title="Like">👍</button>
+                  <button class="icon-btn transport-ctl" data-act="dislike" id="btnDislike" aria-pressed="false" title="Dislike">👎</button>
                 </div>
                 <div class="vol-group">
                   <button class="icon-btn vol-ctl" data-act="toggle_mute" id="btnMute" title="Mute / Unmute">🔊</button>
@@ -445,7 +521,27 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
                   <span id="lblVol" class="time-lbl">80%</span>
                 </div>
               </div>
+
+              <div class="parity-bar">
+                <button type="button" id="btnSpeed" class="transport-ctl" style="padding:4px 9px;font-size:11px;" title="Playback speed">1× Speed</button>
+                <button type="button" id="btnStartRadio" class="transport-ctl" data-act="start_radio" style="padding:4px 9px;font-size:11px;" title="Start YouTube Music song radio">📻 Start Radio</button>
+                <button type="button" id="btnSaveToPlaylist" class="transport-ctl gold" style="padding:4px 9px;font-size:11px;" title="Save current song to a YouTube Music playlist">➕ Save to Playlist</button>
+                <button type="button" id="btnShowLyrics" class="cyan" style="padding:4px 9px;font-size:11px;" title="Show YouTube Music Lyrics">🎤 Lyrics</button>
+                <button type="button" id="btnShowRelated" class="cyan" style="padding:4px 9px;font-size:11px;" title="Show Related songs">✨ Related</button>
+              </div>
             </div>
+          </div>
+
+          <!-- Lyrics / Related Drawer Card (YouTube Music Player Page Parity) -->
+          <div id="trackInfoCard" class="card" style="display:none;">
+            <h3>
+              <span id="trackInfoTitle">Lyrics</span>
+              <span style="display:flex;gap:6px;align-items:center;">
+                <span id="trackInfoMeta" style="font-size:11px;color:var(--muted);font-weight:500;"></span>
+                <button type="button" id="btnCloseTrackInfo" style="padding:2px 8px;font-size:11px;">✕</button>
+              </span>
+            </h3>
+            <div id="trackInfoBody"></div>
           </div>
 
           <!-- Search / Song Inference Results Card -->
@@ -457,8 +553,53 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             <div id="resultsList"></div>
           </div>
 
-          <!-- Mobile Queue Fallback Container -->
-          <div id="mobileQueueWrap" class="card" style="display:none;"></div>
+          <!-- Inline Queue Preview (shown automatically on mobile or when Right Queue Rail is collapsed) -->
+          <div id="inlineQueueCard" class="card inline-queue-card">
+            <h3>
+              <span>Queue &amp; YouTube Music Up Next</span>
+              <span style="display:flex;gap:6px;align-items:center;">
+                <button id="btnSyncQueueInline" class="cyan" style="padding:3px 8px;font-size:11px;">↻ Sync YT</button>
+                <button id="btnOpenFullQueue" class="gold" style="padding:3px 8px;font-size:11px;">Open Full Queue →</button>
+              </span>
+            </h3>
+            <div id="inlineQueueSyncStatus" style="font-size:11px;color:var(--muted);margin-bottom:8px;">Checking YouTube Music queue sync…</div>
+            <div id="inlineQueueList"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: DEDICATED QUEUE & YOUTUBE MUSIC UP NEXT (Mobile Tab + Full-Stage View) -->
+        <section id="view-queue" class="view">
+          <div class="q-sync-banner">
+            <div>
+              <strong style="color:var(--text);">YouTube Music Queue Sync:</strong>
+              <span id="fullQueueSyncText">Checking live YouTube Music tab…</span>
+            </div>
+            <button id="btnSyncQueueFull" class="cyan" style="padding:4px 10px;font-size:11px;">↻ Sync with YouTube Music</button>
+          </div>
+          <div class="card" style="margin-top:0;">
+            <h3>
+              <span>Shared Jukebox Queue</span>
+              <span style="display:flex;gap:6px;">
+                <button id="btnAutoAdvFull" class="active" style="padding:3px 9px;font-size:11px;" title="Auto-play next queued track">Auto</button>
+                <button id="btnClearQueueFull" class="transport-ctl" style="padding:3px 9px;font-size:11px;" title="Clear queue">Clear</button>
+              </span>
+            </h3>
+            <div id="fullQueueList" style="color:var(--muted);font-size:12px;">Queue is empty — search or infer a song and click <strong>+ Queue</strong>.</div>
+          </div>
+          <div class="card">
+            <h3>
+              <span>YouTube Music Up Next</span>
+              <span style="display:flex;gap:6px;align-items:center;">
+                <button type="button" id="btnYtAutoplayFull" class="transport-ctl" style="padding:2px 8px;font-size:11px;" title="Toggle YouTube Music Autoplay">YT Autoplay</button>
+                <span id="fullUpNextBadge" class="pill cyan" style="padding:1px 7px;">0 tracks</span>
+              </span>
+            </h3>
+            <div id="fullUpNextList" style="color:var(--muted);font-size:12px;">No Up Next tracks loaded yet. Click <strong>Sync with YouTube Music</strong> or start playing a song.</div>
+          </div>
+          <div class="card">
+            <h3><span>Live Intranet Activity</span></h3>
+            <div id="fullActivityFeed" style="color:var(--muted);font-size:12px;">Waiting for activity…</div>
+          </div>
         </section>
 
         <!-- VIEW: PLAYLISTS -->
@@ -569,16 +710,21 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     <!-- Right Shared Jukebox Queue & Activity Rail -->
     <aside id="rightRail" class="rail right">
       <div class="rail-head">
-        <span>Shared Jukebox Queue</span>
+        <span>Queue <span id="rightQueueCount" class="pill" style="margin-left:4px;padding:1px 6px;">0</span></span>
         <div style="display:flex;gap:4px;">
+          <button id="btnSyncQueueRail" class="cyan" style="padding:2px 7px;font-size:11px;" title="Sync with live YouTube Music queue">↻ YT</button>
           <button id="btnAutoAdv" class="active" style="padding:2px 7px;font-size:11px;" title="Auto-play next queued track">Auto</button>
           <button id="btnClearQueue" class="transport-ctl" style="padding:2px 7px;font-size:11px;" title="Clear queue">Clear</button>
           <button id="btnCollapseRight" title="Collapse right rail" style="padding:2px 7px;">›</button>
         </div>
       </div>
       <div class="rail-body">
+        <div id="railSyncStatus" style="font-size:11px;color:var(--muted);margin-bottom:8px;">Syncing with YouTube Music…</div>
         <div id="queueList" style="color:var(--muted);font-size:12px;">Queue is empty — search or infer a song and click <strong>+ Queue</strong>.</div>
-        <div class="section-lbl" style="margin-top:16px;">YouTube Music Up Next</div>
+        <div class="section-lbl" style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;">
+          <span>YouTube Music Up Next</span>
+          <button type="button" id="btnYtAutoplayRail" class="transport-ctl" style="padding:2px 7px;font-size:10px;" title="Toggle YouTube Music Autoplay">YT Autoplay</button>
+        </div>
         <div id="upNextList" style="color:var(--muted);font-size:12px;">No Up Next tracks loaded.</div>
         <div class="section-lbl" style="margin-top:16px;">Live Intranet Activity</div>
         <div id="activityFeed" style="color:var(--muted);font-size:12px;">Waiting for activity…</div>
@@ -589,7 +735,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   <!-- Mobile Bottom Navigation Bar (Intranet Phone Remote) -->
   <nav class="mobile-tabs">
     <button class="active" data-mview="now">🎵 Player</button>
-    <button data-mview="queue">📋 Queue</button>
+    <button data-mview="queue">📋 Queue<span id="mobQueueBadge" class="q-badge" style="display:none;">0</span></button>
     <button data-mview="playlists">📀 Playlists</button>
     <button data-mview="history">📜 History</button>
   </nav>
@@ -621,6 +767,19 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   </div>
 </div>
 
+<!-- Native Modal Dialog: Save Current Track to YouTube Music Playlist -->
+<dialog id="savePlDialog" class="studio-dialog" closedby="any" aria-labelledby="savePlTitle">
+  <h1 id="savePlTitle" style="font-size:16px;margin:0 0 6px;color:var(--gold-hi);">Save to YouTube Music Playlist</h1>
+  <div id="savePlTrackLabel" style="font-size:12px;color:var(--muted);margin-bottom:12px;">Select a playlist</div>
+  <div id="savePlList" style="max-block-size:280px;overflow-y:auto;overscroll-behavior:contain;margin-bottom:12px;">Loading playlists…</div>
+  <form method="dialog" style="display:flex;justify-content:flex-end;gap:8px;">
+    <button value="cancel" autofocus>Close</button>
+  </form>
+</dialog>
+
+<!-- Concise Action Feedback Toast -->
+<div id="studioToast" class="studio-toast" role="status" aria-live="polite"></div>
+
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -632,6 +791,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     nowPlaying: {},
     queue: [],
     upNext: [],
+    queueSync: {},
     shareData: null,
     shareTab: 'mdns',
     browsers: [],
@@ -662,6 +822,15 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   function hideLoader() {
     $('mokugyoLoader').classList.remove('show');
   }
+  let _toastTimer = null;
+  function showToast(msg) {
+    const el = $('studioToast');
+    if (!el || !msg) return;
+    el.textContent = String(msg);
+    el.classList.add('show');
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
 
   async function api(url, opts = {}) {
     const res = await fetch(url, {
@@ -685,6 +854,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     $('splitRight').classList.toggle('hidden', state.rightCollapsed);
     $('btnToggleLeft').classList.toggle('active', !state.leftCollapsed);
     $('btnToggleRight').classList.toggle('active', !state.rightCollapsed);
+    document.body.classList.toggle('right-collapsed', state.rightCollapsed);
     document.body.classList.toggle('theater-mode', state.theater);
     $('btnTheater').classList.toggle('active', state.theater);
   }
@@ -762,14 +932,16 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   function switchView(viewName) {
     document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === viewName));
-    $('mobileQueueWrap').style.display = 'none';
+    document.querySelectorAll('.mobile-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.mview === viewName));
+    const target = $('view-' + viewName);
+    if (target) target.classList.add('active');
+    const stage = document.querySelector('.stage-body');
+    if (stage) stage.scrollTop = 0;
     if (viewName === 'queue') {
-      $('view-now').classList.add('active');
-      $('mobileQueueWrap').style.display = 'block';
       renderQueue();
-    } else {
-      const target = $('view-' + viewName);
-      if (target) target.classList.add('active');
+      renderUpNext();
+      renderSyncStatus();
+      refreshQueueAndActivity(true);
     }
     if (viewName === 'history') loadHistoryAndAliases();
     if (viewName === 'share') loadShareInfo();
@@ -780,12 +952,11 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     btn.onclick = () => switchView(btn.dataset.view);
   });
   document.querySelectorAll('.mobile-tabs button').forEach((btn) => {
-    btn.onclick = () => {
-      document.querySelectorAll('.mobile-tabs button').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      switchView(btn.dataset.mview);
-    };
+    btn.onclick = () => switchView(btn.dataset.mview);
   });
+  if ($('btnOpenFullQueue')) {
+    $('btnOpenFullQueue').onclick = () => switchView('queue');
+  }
 
   // ── Guest Name Persistence ──
   $('guestNameInput').value = localStorage.getItem('rgm_guest_name') || '';
@@ -855,30 +1026,123 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     $('lblVol').textContent = np.muted ? 'Mute' : `${vol}%`;
     $('btnMute').textContent = np.muted || vol === 0 ? '🔇' : '🔊';
     $('btnShuffle').classList.toggle('active', Boolean(np.shuffle));
-    $('btnRepeat').classList.toggle('active', np.repeat_mode && np.repeat_mode !== 'off');
-    $('btnRepeat').textContent = np.repeat_mode === 'one' ? '🔂' : '🔁';
-    $('btnLike').classList.toggle('active', np.like_status === 'like');
-    $('btnDislike').classList.toggle('active', np.like_status === 'dislike');
+    const repMode = np.repeat_mode || 'off';
+    $('btnRepeat').classList.toggle('active', repMode !== 'off');
+    $('btnRepeat').textContent = repMode === 'one' ? '🔂' : '🔁';
+    $('btnRepeat').title = `Repeat: ${repMode === 'one' ? 'One' : (repMode === 'all' ? 'All' : 'Off')}`;
+    const isLiked = np.like_status === 'like';
+    const isDisliked = np.like_status === 'dislike';
+    $('btnLike').classList.toggle('active', isLiked);
+    $('btnLike').setAttribute('aria-pressed', isLiked ? 'true' : 'false');
+    $('btnLike').title = isLiked ? 'Remove Like' : 'Like';
+    $('btnDislike').classList.toggle('active', isDisliked);
+    $('btnDislike').setAttribute('aria-pressed', isDisliked ? 'true' : 'false');
+    $('btnDislike').title = isDisliked ? 'Remove Dislike' : 'Dislike';
+
+    // Playback Speed parity
+    const rate = Number(np.playback_rate) || 1;
+    if ($('btnSpeed')) {
+      const rateTxt = Number.isInteger(rate) ? `${rate}×` : `${rate.toFixed(2).replace(/0$/, '')}×`;
+      $('btnSpeed').textContent = `${rateTxt} Speed`;
+      $('btnSpeed').classList.toggle('active', rate !== 1);
+    }
+
+    // Song / Video toggle parity (ytmusic-av-toggle)
+    if ($('avSwitch')) {
+      const showAv = Boolean(np.av_toggle_available);
+      $('avSwitch').style.display = showAv ? 'inline-flex' : 'none';
+      const isVid = np.playback_mode === 'video';
+      if ($('btnAvSong')) $('btnAvSong').classList.toggle('active', !isVid);
+      if ($('btnAvVideo')) $('btnAvVideo').classList.toggle('active', isVid);
+    }
+
+    // YouTube Music native Autoplay toggle parity (#automix)
+    if (typeof np.ytmusic_autoplay === 'boolean') {
+      if ($('btnYtAutoplayRail')) {
+        $('btnYtAutoplayRail').classList.toggle('active', np.ytmusic_autoplay);
+        $('btnYtAutoplayRail').textContent = np.ytmusic_autoplay ? 'YT Autoplay: On' : 'YT Autoplay: Off';
+      }
+      if ($('btnYtAutoplayFull')) {
+        $('btnYtAutoplayFull').classList.toggle('active', np.ytmusic_autoplay);
+        $('btnYtAutoplayFull').textContent = np.ytmusic_autoplay ? 'YT Autoplay: On' : 'YT Autoplay: Off';
+      }
+    }
 
     $('connPill').textContent = np.connected ? 'YouTube Music Live' : 'Ready (Idle)';
     $('connPill').className = np.connected ? 'pill ok' : 'pill cyan';
 
     if (Array.isArray(np.up_next)) {
       state.upNext = np.up_next;
+      if (np.up_next_source) {
+        state.queueSync = {
+          ...(state.queueSync || {}),
+          connected: Boolean(np.connected),
+          up_next_source: np.up_next_source,
+          ytmusic_queue_count: np.up_next.length,
+        };
+      }
       renderUpNext();
+      renderSyncStatus();
+      renderInlineQueue();
     }
   }
 
-  function renderQueue() {
+  function updateQueueCounts() {
+    const jCount = (state.queue || []).length;
+    const uCount = (state.upNext || []).length;
+    const total = jCount + uCount;
+    if ($('navQueueCount')) $('navQueueCount').textContent = String(total);
+    if ($('rightQueueCount')) $('rightQueueCount').textContent = String(jCount || uCount);
+    if ($('fullUpNextBadge')) $('fullUpNextBadge').textContent = `${uCount} ${uCount === 1 ? 'track' : 'tracks'}`;
+    const mobBadge = $('mobQueueBadge');
+    if (mobBadge) {
+      mobBadge.textContent = String(total);
+      mobBadge.style.display = total > 0 ? 'inline-flex' : 'none';
+    }
+  }
+
+  function renderSyncStatus() {
+    const s = state.queueSync || {};
+    const connected = Boolean(s.connected || state.nowPlaying.connected);
+    const src = s.up_next_source || state.nowPlaying.up_next_source || 'none';
+    let text = 'Not connected to YouTube Music tab yet — click Connect Music or ↻ Sync YT.';
+    let color = 'var(--muted)';
+    if (connected && (src === 'ytmusic_live_store' || src === 'ytmusic_dom')) {
+      if (s.jukebox_pending_push_count > 0) {
+        text = `Connected to live YouTube Music queue (${s.ytmusic_queue_count || state.upNext.length} tracks) · ${s.jukebox_pending_push_count} jukebox track(s) pending push — click ↻ Sync YT.`;
+        color = 'var(--gold-hi)';
+      } else {
+        text = `Synced with live YouTube Music queue (${s.ytmusic_queue_count || state.upNext.length} tracks). New + Queue tracks push straight to YouTube Music.`;
+        color = 'var(--green)';
+      }
+    } else if (connected && src === 'innertube_next') {
+      text = `Connected · showing YouTube Music Up Next (${state.upNext.length} tracks).`;
+      color = 'var(--cyan)';
+    } else if (connected) {
+      text = 'Connected to YouTube Music — start playing a song to load the live queue.';
+      color = 'var(--cyan)';
+    }
+    if ($('railSyncStatus')) { $('railSyncStatus').textContent = text; $('railSyncStatus').style.color = color; }
+    if ($('fullQueueSyncText')) { $('fullQueueSyncText').textContent = text; $('fullQueueSyncText').style.color = color; }
+    if ($('inlineQueueSyncStatus')) { $('inlineQueueSyncStatus').textContent = text; $('inlineQueueSyncStatus').style.color = color; }
+  }
+
+  function buildQueueHtml() {
     const partyRestricted = !state.isLoopback && state.lanControlMode === 'jukebox_queue_only';
-    const html = !state.queue.length
-      ? '<div style="color:var(--muted);font-size:12px;">Queue is empty — search or infer a song and click <strong>+ Queue</strong>.</div>'
-      : state.queue.map((q) => `
+    const ytVids = new Set((state.upNext || []).map((t) => t.video_id).filter(Boolean));
+    return !state.queue.length
+      ? '<div style="color:var(--muted);font-size:12px;">Shared Jukebox Queue is empty — search or infer a song and click <strong>+ Queue</strong>.</div>'
+      : state.queue.map((q) => {
+          const inYt = q.video_id && ytVids.has(q.video_id);
+          return `
           <div class="q-item ${q.status === 'playing' ? 'playing' : ''}">
             <div class="q-top">
               <img class="track-thumb" style="width:36px;height:36px;flex:0 0 36px;" src="${esc(q.thumbnail_url || '/assets/logo.png')}" alt="" />
               <div class="track-info">
-                <div class="track-title">${esc(q.title)}</div>
+                <div class="track-title">
+                  ${esc(q.title)}
+                  ${inYt ? '<span class="pill ok" style="margin-left:5px;padding:1px 6px;font-size:10px;">YT Synced</span>' : ''}
+                </div>
                 <div class="track-sub">${esc(q.artist || 'YouTube Music')} ${q.duration_text ? '· ' + esc(q.duration_text) : ''}</div>
               </div>
               <button onclick="window._rgmUpvote(${q.id})" title="Upvote track" style="padding:4px 8px;">▲ ${q.votes}</button>
@@ -891,40 +1155,79 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
                 ${!partyRestricted ? `<button onclick="window._rgmDelQ(${q.id})" style="padding:2px 7px;font-size:11px;">✕</button>` : ''}
               </span>
             </div>
-          </div>`).join('');
+          </div>`;
+        }).join('');
+  }
+
+  function renderQueue() {
+    const html = buildQueueHtml();
     $('queueList').innerHTML = html;
-    if ($('mobileQueueWrap').style.display !== 'none') {
-      $('mobileQueueWrap').innerHTML = '<h3><span>Shared Jukebox Queue</span></h3>' + html;
+    if ($('fullQueueList')) $('fullQueueList').innerHTML = html;
+    updateQueueCounts();
+    renderInlineQueue();
+  }
+
+  function buildUpNextHtml(limit = 20) {
+    const partyRestricted = !state.isLoopback && state.lanControlMode === 'jukebox_queue_only';
+    const list = state.upNext || [];
+    if (!list.length) {
+      return '<div style="color:var(--muted);font-size:12px;">No YouTube Music Up Next tracks loaded yet. Start playing or click <strong>↻ YT</strong> to sync.</div>';
     }
+    window._rgmUpNextItems = list;
+    return list.slice(0, limit).map((t, i) => {
+      const qIdx = Number.isInteger(t.queue_index) ? t.queue_index : i;
+      return `
+      <div class="track-row ${t.selected ? 'playing' : ''}" style="padding:6px 6px;">
+        <img class="track-thumb" style="width:34px;height:34px;flex:0 0 34px;" src="${esc(t.thumbnail_url || '/assets/logo.png')}" alt="" />
+        <div class="track-info">
+          <div class="track-title" style="font-size:12px;">
+            ${esc(t.title)}
+            ${t.selected ? '<span class="pill ok" style="margin-left:5px;padding:1px 6px;font-size:10px;">Playing</span>' : ''}
+          </div>
+          <div class="track-sub" style="font-size:11px;">${esc(t.artist)} ${t.duration ? '· ' + esc(t.duration) : ''}</div>
+        </div>
+        <div class="track-actions">
+          ${!partyRestricted && (t.video_id || qIdx >= 0) ? `<button onclick="window._rgmPlayUpNext(${i})" title="Play in YouTube Music queue" style="padding:3px 7px;font-size:11px;">▶</button>` : ''}
+          ${t.video_id ? `<button class="gold" onclick="window._rgmQueueUpNext(${i})" title="Add to Shared Jukebox Queue" style="padding:3px 7px;font-size:11px;">+ Q</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
   }
 
   function renderUpNext() {
-    const list = state.upNext || [];
-    if (!list.length) {
-      $('upNextList').innerHTML = '<div style="color:var(--muted);font-size:12px;">No Up Next tracks loaded.</div>';
-      return;
+    $('upNextList').innerHTML = buildUpNextHtml(15);
+    if ($('fullUpNextList')) $('fullUpNextList').innerHTML = buildUpNextHtml(30);
+    updateQueueCounts();
+    renderInlineQueue();
+  }
+
+  function renderInlineQueue() {
+    const box = $('inlineQueueList');
+    if (!box) return;
+    const parts = [];
+    if (state.queue.length) {
+      parts.push('<div class="section-lbl" style="margin:2px 0 6px;">Shared Jukebox Queue</div>' + buildQueueHtml());
     }
-    $('upNextList').innerHTML = list.slice(0, 10).map((t) => `
-      <div class="track-row" style="padding:6px 4px;">
-        <img class="track-thumb" style="width:32px;height:32px;flex:0 0 32px;" src="${esc(t.thumbnail_url || '/assets/logo.png')}" alt="" />
-        <div class="track-info">
-          <div class="track-title" style="font-size:12px;">${esc(t.title)}</div>
-          <div class="track-sub" style="font-size:11px;">${esc(t.artist)} ${t.duration ? '· ' + esc(t.duration) : ''}</div>
-        </div>
-        ${t.video_id ? `<button onclick="window._rgmPlayId('${esc(t.video_id)}','${esc(t.title)}','${esc(t.artist)}','${esc(t.thumbnail_url || '')}')" style="padding:3px 7px;font-size:11px;">▶</button>` : ''}
-      </div>`).join('');
+    if (state.upNext.length) {
+      parts.push('<div class="section-lbl" style="margin:10px 0 6px;">YouTube Music Up Next</div>' + buildUpNextHtml(6));
+    }
+    if (!parts.length) {
+      box.innerHTML = '<div style="color:var(--muted);font-size:12px;">No songs queued yet. Search above and tap <strong>+ Queue</strong>, or tap <strong>↻ Sync YT</strong> to pull your live YouTube Music queue.</div>';
+    } else {
+      box.innerHTML = parts.join('');
+    }
   }
 
   function renderActivity(items) {
-    if (!items || !items.length) {
-      $('activityFeed').innerHTML = '<div style="color:var(--muted);font-size:12px;">No activity yet.</div>';
-      return;
-    }
-    $('activityFeed').innerHTML = items.slice(0, 14).map((a) => `
-      <div class="act-item">
-        <strong>${esc(a.actor)}</strong> <span style="color:var(--gold);">${esc(a.action)}</span>
-        ${a.detail ? `— ${esc(a.detail)}` : ''}
-      </div>`).join('');
+    const html = (!items || !items.length)
+      ? '<div style="color:var(--muted);font-size:12px;">No activity yet.</div>'
+      : items.slice(0, 14).map((a) => `
+          <div class="act-item">
+            <strong>${esc(a.actor)}</strong> <span style="color:var(--gold);">${esc(a.action)}</span>
+            ${a.detail ? `— ${esc(a.detail)}` : ''}
+          </div>`).join('');
+    $('activityFeed').innerHTML = html;
+    if ($('fullActivityFeed')) $('fullActivityFeed').innerHTML = html;
   }
 
   // ── Search & Song Inference ──
@@ -1071,51 +1374,290 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     await api('/api/v1/queue/remove', { method: 'POST', body: JSON.stringify({ id }) });
     await refreshQueueAndActivity();
   };
+  window._rgmPlayUpNext = async (idx) => {
+    const item = (window._rgmUpNextItems || [])[idx];
+    if (!item) return;
+    showLoader(`Playing "${item.title}"…`, item.artist || 'From YouTube Music queue');
+    try {
+      const res = await api('/api/v1/queue/play-up-next', {
+        method: 'POST',
+        body: JSON.stringify({
+          video_id: item.video_id || '',
+          queue_index: Number.isInteger(item.queue_index) ? item.queue_index : idx,
+          title: item.title || '',
+          artist: item.artist || '',
+          thumbnail_url: item.thumbnail_url || '',
+          requested_by: guestName(),
+        }),
+      });
+      if (res.now_playing) renderNowPlaying(res.now_playing);
+      await refreshQueueAndActivity();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      hideLoader();
+    }
+  };
+  window._rgmQueueUpNext = async (idx) => {
+    const item = (window._rgmUpNextItems || [])[idx];
+    if (!item || !item.video_id) return;
+    await api('/api/v1/queue/add', {
+      method: 'POST',
+      body: JSON.stringify({ ...item, requested_by: guestName() }),
+    });
+    await refreshQueueAndActivity();
+  };
+  async function syncYouTubeQueue() {
+    showLoader('Syncing with YouTube Music Queue…', 'Reading live browser queue & pushing pending Jukebox tracks');
+    try {
+      const res = await api('/api/v1/queue/sync', {
+        method: 'POST',
+        body: JSON.stringify({ direction: 'both', actor: guestName() }),
+      });
+      if (res.now_playing) renderNowPlaying(res.now_playing);
+      state.queue = res.jukebox_queue || [];
+      state.upNext = res.ytmusic_up_next || [];
+      state.queueSync = res.sync || {};
+      renderQueue();
+      renderUpNext();
+      renderSyncStatus();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      hideLoader();
+    }
+  }
 
-  // ── Transport & Volume Controls ──
+  // ── Transport, Volume & YouTube Music Feature-Parity Controls ──
+  async function sendControl(payload, toastLabel = '') {
+    try {
+      const res = await api('/api/v1/control', {
+        method: 'POST',
+        body: JSON.stringify({ ...payload, actor: guestName() }),
+      });
+      if (res.now_playing) renderNowPlaying(res.now_playing);
+      if (res.status === 'browser_not_connected') {
+        showToast('Connect YouTube Music tab first');
+      } else if (res.applied === false && res.note) {
+        showToast(res.note);
+      } else if (toastLabel) {
+        showToast(toastLabel);
+      }
+      await refreshQueueAndActivity();
+      return res;
+    } catch (err) {
+      showToast(err.message);
+      return null;
+    }
+  }
   document.querySelectorAll('[data-act]').forEach((btn) => {
     btn.onclick = async () => {
-      try {
-        const res = await api('/api/v1/control', {
-          method: 'POST',
-          body: JSON.stringify({ action: btn.dataset.act, actor: guestName() }),
-        });
-        if (res.now_playing) renderNowPlaying(res.now_playing);
-        await refreshQueueAndActivity();
-      } catch (err) {
-        alert(err.message);
+      const act = btn.dataset.act;
+      const res = await sendControl({ action: act });
+      if (res && res.status === 'ok' && res.now_playing) {
+        const np = res.now_playing;
+        if (act === 'like') showToast(np.like_status === 'like' ? 'Liked on YouTube Music' : 'Like removed');
+        else if (act === 'dislike') showToast(np.like_status === 'dislike' ? 'Disliked on YouTube Music' : 'Dislike removed');
+        else if (act === 'repeat') showToast(`Repeat: ${np.repeat_mode || 'off'}`);
+        else if (act === 'shuffle') showToast('Shuffled YouTube Music queue');
+        else if (act === 'start_radio') showToast('Started YouTube Music Radio');
       }
     };
   });
-  $('seekSlider').onchange = async () => {
-    try {
-      const res = await api('/api/v1/control', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'seek', position_seconds: Number($('seekSlider').value), actor: guestName() }),
-      });
+  if ($('btnAvSong')) $('btnAvSong').onclick = () => sendControl({ action: 'playback_mode', playback_mode: 'song' }, 'Switched to Song');
+  if ($('btnAvVideo')) $('btnAvVideo').onclick = () => sendControl({ action: 'playback_mode', playback_mode: 'video' }, 'Switched to Video');
+  const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+  if ($('btnSpeed')) {
+    $('btnSpeed').onclick = () => {
+      const cur = Number(state.nowPlaying.playback_rate) || 1;
+      const idx = SPEEDS.findIndex((s) => Math.abs(s - cur) < 0.05);
+      const next = SPEEDS[(idx + 1) % SPEEDS.length];
+      sendControl({ action: 'playback_rate', playback_rate: next }, `Playback speed: ${next}×`);
+    };
+  }
+  const toggleYtAutoplay = async () => {
+    const res = await sendControl({ action: 'autoplay' });
+    if (res && res.now_playing && typeof res.now_playing.ytmusic_autoplay === 'boolean') {
+      showToast(res.now_playing.ytmusic_autoplay ? 'YouTube Music Autoplay: On' : 'YouTube Music Autoplay: Off');
+    }
+  };
+  if ($('btnYtAutoplayRail')) $('btnYtAutoplayRail').onclick = toggleYtAutoplay;
+  if ($('btnYtAutoplayFull')) $('btnYtAutoplayFull').onclick = toggleYtAutoplay;
+
+  // Lyrics & Related (YouTube Music Player Page Tabs Parity)
+  if ($('btnCloseTrackInfo')) $('btnCloseTrackInfo').onclick = () => { $('trackInfoCard').style.display = 'none'; };
+  if ($('btnShowLyrics')) {
+    $('btnShowLyrics').onclick = async () => {
+      $('trackInfoCard').style.display = 'block';
+      $('trackInfoTitle').textContent = `🎤 Lyrics — ${state.nowPlaying.title || 'Current Track'}`;
+      $('trackInfoMeta').textContent = 'Loading…';
+      $('trackInfoBody').innerHTML = '<div style="color:var(--muted);font-size:12px;">Fetching official YouTube Music lyrics…</div>';
+      try {
+        const vid = state.nowPlaying.video_id || '';
+        const res = await api(`/api/v1/lyrics${vid ? '?video_id=' + encodeURIComponent(vid) : ''}`);
+        if (res.status === 'ok' && res.lyrics) {
+          $('trackInfoMeta').textContent = res.source || 'YouTube Music';
+          $('trackInfoBody').innerHTML = `<div class="lyrics-box">${esc(res.lyrics)}</div>`;
+        } else {
+          $('trackInfoMeta').textContent = '';
+          $('trackInfoBody').innerHTML = `<div style="color:var(--muted);font-size:13px;">${esc(res.message || res.error || 'Lyrics not available for this track.')}</div>`;
+        }
+      } catch (err) {
+        $('trackInfoMeta').textContent = '';
+        $('trackInfoBody').innerHTML = `<div style="color:var(--red);font-size:13px;">${esc(err.message)}</div>`;
+      }
+    };
+  }
+  if ($('btnShowRelated')) {
+    $('btnShowRelated').onclick = async () => {
+      $('trackInfoCard').style.display = 'block';
+      $('trackInfoTitle').textContent = `✨ Related to ${state.nowPlaying.title || 'Current Track'}`;
+      $('trackInfoMeta').textContent = 'Loading…';
+      $('trackInfoBody').innerHTML = '<div style="color:var(--muted);font-size:12px;">Fetching related tracks from YouTube Music…</div>';
+      try {
+        const vid = state.nowPlaying.video_id || '';
+        const res = await api(`/api/v1/related${vid ? '?video_id=' + encodeURIComponent(vid) : ''}`);
+        const tracks = res.tracks || [];
+        $('trackInfoMeta').textContent = `${tracks.length} tracks`;
+        if (!tracks.length) {
+          $('trackInfoBody').innerHTML = '<div style="color:var(--muted);font-size:13px;">No related tracks available right now.</div>';
+          return;
+        }
+        window._rgmRelatedItems = tracks;
+        const partyRestricted = !state.isLoopback && state.lanControlMode === 'jukebox_queue_only';
+        $('trackInfoBody').innerHTML = tracks.map((t, i) => `
+          <div class="track-row">
+            <img class="track-thumb" src="${esc(t.thumbnail_url || '/assets/logo.png')}" alt="" />
+            <div class="track-info">
+              <div class="track-title">${esc(t.title)}</div>
+              <div class="track-sub">${esc([t.artist, t.album, t.duration].filter(Boolean).join(' · '))}</div>
+            </div>
+            <div class="track-actions">
+              ${!partyRestricted && (t.video_id || t.playlist_id) ? `<button class="primary" onclick="window._rgmPickRelated(${i}, false)">▶ Play</button>` : ''}
+              ${t.video_id ? `<button class="gold" onclick="window._rgmPickRelated(${i}, true)">+ Queue</button>` : ''}
+            </div>
+          </div>`).join('');
+      } catch (err) {
+        $('trackInfoMeta').textContent = '';
+        $('trackInfoBody').innerHTML = `<div style="color:var(--red);font-size:13px;">${esc(err.message)}</div>`;
+      }
+    };
+  }
+  window._rgmPickRelated = async (idx, queueOnly) => {
+    const item = (window._rgmRelatedItems || [])[idx];
+    if (!item || (!item.video_id && !item.playlist_id)) return;
+    if (queueOnly && item.video_id) {
+      await api('/api/v1/queue/add', { method: 'POST', body: JSON.stringify({ ...item, requested_by: guestName() }) });
+      showToast(`Queued "${item.title}"`);
+    } else if (item.video_id) {
+      const res = await api('/api/v1/play', { method: 'POST', body: JSON.stringify({ ...item, requested_by: guestName() }) });
       if (res.now_playing) renderNowPlaying(res.now_playing);
-    } catch (err) { alert(err.message); }
+    } else if (item.playlist_id) {
+      const res = await api('/api/v1/playlists/play', { method: 'POST', body: JSON.stringify({ playlist_id: item.playlist_id, requested_by: guestName() }) });
+      if (res.now_playing) renderNowPlaying(res.now_playing);
+    }
+    await refreshQueueAndActivity();
+  };
+
+  // Native <dialog> Save to Playlist (with closedby light-dismiss fallback)
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const outside = (e, dlg) => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    for (const dlg of document.querySelectorAll('dialog[closedby="any"]')) {
+      let pressedOutside = false;
+      dlg.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dlg); });
+      dlg.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dlg)) dlg.close(); });
+    }
+  }
+  if ($('btnSaveToPlaylist')) {
+    $('btnSaveToPlaylist').onclick = async () => {
+      const vid = state.nowPlaying.video_id || '';
+      if (!vid) { showToast('Play a track first to save it to a playlist'); return; }
+      const dlg = $('savePlDialog');
+      $('savePlTrackLabel').textContent = `${state.nowPlaying.title || vid} — ${state.nowPlaying.artist || ''}`.replace(/\s+—\s*$/, '');
+      $('savePlList').innerHTML = '<div style="color:var(--muted);font-size:12px;">Loading your YouTube Music playlists…</div>';
+      dlg.showModal();
+      try {
+        const res = await api('/api/v1/playlists');
+        const pls = (res.playlists || []).filter((p) => p.removable !== false);
+        if (!pls.length) {
+          $('savePlList').innerHTML = '<div style="color:var(--muted);font-size:12px;">No editable playlists found in your YouTube Music library.</div>';
+          return;
+        }
+        window._rgmSavePls = pls;
+        $('savePlList').innerHTML = pls.map((pl, i) => `
+          <div class="track-row" style="padding:7px 6px;">
+            <img class="track-thumb" style="width:34px;height:34px;flex:0 0 34px;" src="${esc(pl.thumbnail_url || '/assets/logo.png')}" alt="" />
+            <div class="track-info">
+              <div class="track-title" style="font-size:13px;">${esc(pl.title)}</div>
+              <div class="track-sub" style="font-size:11px;">${esc(pl.subtitle || pl.playlist_id)}</div>
+            </div>
+            <button type="button" class="gold" onclick="window._rgmSaveToPlIdx(${i})" style="padding:4px 10px;font-size:11px;">+ Save</button>
+          </div>`).join('');
+      } catch (err) {
+        $('savePlList').innerHTML = `<div style="color:var(--red);font-size:12px;">${esc(err.message)}</div>`;
+      }
+    };
+  }
+  window._rgmSaveToPlIdx = async (idx) => {
+    const pl = (window._rgmSavePls || [])[idx];
+    const vid = state.nowPlaying.video_id || '';
+    if (!pl || !vid) return;
+    try {
+      const res = await api('/api/v1/playlists/add-track', {
+        method: 'POST',
+        body: JSON.stringify({ playlist_id: pl.playlist_id, video_id: vid, actor: guestName() }),
+      });
+      if (res.status === 'saved') {
+        $('savePlDialog').close();
+        showToast(`Saved to "${pl.title}"`);
+      } else {
+        showToast(res.error || 'Could not save to playlist');
+      }
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  // Smooth 1s local scrubber progression while playing
+  setInterval(() => {
+    if (!state.nowPlaying || !state.nowPlaying.is_playing) return;
+    const dur = Number(state.nowPlaying.duration_seconds) || 0;
+    const cur = Number(state.nowPlaying.current_seconds) || 0;
+    if (dur > 0 && cur < dur) {
+      state.nowPlaying.current_seconds = cur + 1;
+      $('seekSlider').value = state.nowPlaying.current_seconds;
+      $('lblCurTime').textContent = fmtSec(state.nowPlaying.current_seconds);
+    }
+  }, 1000);
+
+  $('seekSlider').onchange = async () => {
+    sendControl({ action: 'seek', position_seconds: Number($('seekSlider').value) });
   };
   $('volSlider').onchange = async () => {
-    try {
-      const v = Number($('volSlider').value);
-      $('lblVol').textContent = `${v}%`;
-      const res = await api('/api/v1/control', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'volume', volume_percent: v, actor: guestName() }),
-      });
-      if (res.now_playing) renderNowPlaying(res.now_playing);
-    } catch (err) { alert(err.message); }
+    const v = Number($('volSlider').value);
+    $('lblVol').textContent = `${v}%`;
+    sendControl({ action: 'volume', volume_percent: v });
   };
-  $('btnClearQueue').onclick = async () => {
+  const clearQueueHandler = async () => {
     await api('/api/v1/queue/clear', { method: 'POST', body: JSON.stringify({ actor: guestName() }) });
     await refreshQueueAndActivity();
   };
-  $('btnAutoAdv').onclick = async () => {
+  const toggleAutoAdvHandler = async () => {
     const nextVal = !$('btnAutoAdv').classList.contains('active');
     const res = await api('/api/v1/queue/auto-advance', { method: 'POST', body: JSON.stringify({ enabled: nextVal }) });
     $('btnAutoAdv').classList.toggle('active', Boolean(res.auto_advance));
+    if ($('btnAutoAdvFull')) $('btnAutoAdvFull').classList.toggle('active', Boolean(res.auto_advance));
   };
+  $('btnClearQueue').onclick = clearQueueHandler;
+  if ($('btnClearQueueFull')) $('btnClearQueueFull').onclick = clearQueueHandler;
+  $('btnAutoAdv').onclick = toggleAutoAdvHandler;
+  if ($('btnAutoAdvFull')) $('btnAutoAdvFull').onclick = toggleAutoAdvHandler;
+  if ($('btnSyncQueueRail')) $('btnSyncQueueRail').onclick = syncYouTubeQueue;
+  if ($('btnSyncQueueFull')) $('btnSyncQueueFull').onclick = syncYouTubeQueue;
+  if ($('btnSyncQueueInline')) $('btnSyncQueueInline').onclick = syncYouTubeQueue;
 
   // ── Playlists, History & Aliases ──
   async function loadPlaylists() {
@@ -1419,14 +1961,21 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   };
 
   // ── Initial Load + Live SSE Sync ──
-  async function refreshQueueAndActivity() {
+  async function refreshQueueAndActivity(live = false) {
     const [qRes, actRes] = await Promise.all([
-      api('/api/v1/queue').catch(() => ({ jukebox_queue: [] })),
+      api(`/api/v1/queue${live ? '?live=1' : ''}`).catch(() => ({ jukebox_queue: [], ytmusic_up_next: [] })),
       api('/api/v1/activity?limit=15').catch(() => ({ activity: [] })),
     ]);
     state.queue = qRes.jukebox_queue || [];
-    if (typeof qRes.auto_advance === 'boolean') $('btnAutoAdv').classList.toggle('active', qRes.auto_advance);
+    if (Array.isArray(qRes.ytmusic_up_next)) state.upNext = qRes.ytmusic_up_next;
+    if (qRes.sync && typeof qRes.sync === 'object') state.queueSync = qRes.sync;
+    if (typeof qRes.auto_advance === 'boolean') {
+      $('btnAutoAdv').classList.toggle('active', qRes.auto_advance);
+      if ($('btnAutoAdvFull')) $('btnAutoAdvFull').classList.toggle('active', qRes.auto_advance);
+    }
     renderQueue();
+    renderUpNext();
+    renderSyncStatus();
     renderActivity(actRes.activity || []);
   }
 
@@ -1446,7 +1995,12 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         <div>Server Mgr: <strong style="color:${eco.server_manager_online ? 'var(--green)' : 'var(--muted)'};">${eco.server_manager_online ? 'Online' : 'Standalone'}</strong></div>
       `;
     } catch (_) {}
-    await refreshQueueAndActivity();
+    await refreshQueueAndActivity(false);
+    // Non-blocking live pull from connected YouTube Music tab so Now Playing & Queue populate automatically
+    api('/api/v1/now-playing?live=1').then((np) => {
+      if (np && np.connected) renderNowPlaying(np);
+      return refreshQueueAndActivity(false);
+    }).catch(() => {});
 
     // Live SSE Stream for real-time desktop + intranet phone sync
     if (window.EventSource) {
@@ -1455,8 +2009,8 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         try {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'state' && msg.data) renderNowPlaying(msg.data);
-          if (msg.type === 'queue') refreshQueueAndActivity();
-          if (msg.type === 'activity') refreshQueueAndActivity();
+          if (msg.type === 'queue') refreshQueueAndActivity(false);
+          if (msg.type === 'activity') refreshQueueAndActivity(false);
         } catch (_) {}
       };
     }
@@ -1628,9 +2182,17 @@ def _make_handler(controller: MusicController, port: int) -> type[BaseHTTPReques
                 lim = int(qs.get("limit", ["10"])[0] or 10)
                 return self._send_json(200, controller.search_music(q, filter_type=flt, limit=lim))
             if path == "/api/v1/queue":
-                return self._send_json(200, controller.get_queue())
+                live = (qs.get("live", ["0"])[0] or "0").lower() in ("1", "true", "yes")
+                return self._send_json(200, controller.get_queue(live_refresh=live))
             if path == "/api/v1/playlists":
                 return self._send_json(200, controller.list_playlists())
+            if path == "/api/v1/lyrics":
+                vid = qs.get("video_id", [""])[0]
+                return self._send_json(200, controller.get_lyrics(vid))
+            if path == "/api/v1/related":
+                vid = qs.get("video_id", [""])[0]
+                lim = int(qs.get("limit", ["12"])[0] or 12)
+                return self._send_json(200, controller.get_related(vid, limit=lim))
             if path == "/api/v1/history":
                 lim = int(qs.get("limit", ["30"])[0] or 30)
                 q = qs.get("q", [""])[0]
@@ -1708,8 +2270,13 @@ def _make_handler(controller: MusicController, port: int) -> type[BaseHTTPReques
                     res = controller.control_playback(
                         act,
                         position_seconds=body.get("position_seconds"),
+                        delta_seconds=body.get("delta_seconds"),
                         volume_percent=body.get("volume_percent"),
                         repeat_mode=body.get("repeat_mode"),
+                        playback_rate=body.get("playback_rate"),
+                        playback_mode=body.get("playback_mode"),
+                        autoplay=body.get("autoplay"),
+                        video_id=str(body.get("video_id") or ""),
                         actor=actor,
                         client_origin=origin,
                     )
@@ -1718,7 +2285,7 @@ def _make_handler(controller: MusicController, port: int) -> type[BaseHTTPReques
                 if path == "/api/v1/queue/add":
                     if not self._require_scope("queue"):
                         return
-                    item = vault.queue_add(
+                    res = controller.add_to_queue(
                         video_id=str(body.get("video_id") or ""),
                         title=str(body.get("title") or ""),
                         artist=str(body.get("artist") or ""),
@@ -1732,9 +2299,27 @@ def _make_handler(controller: MusicController, port: int) -> type[BaseHTTPReques
                         inferred_from_clue=str(body.get("inferred_from_clue") or ""),
                         play_next=bool(body.get("play_next", False)),
                     )
-                    vault.log_activity(actor=actor, action="queue", detail=f"{item['title']} — {item['artist']}".strip(" —"), origin=origin)
-                    controller._emit_event("queue", {"items": vault.queue_list()})
-                    return self._send_json(200, {"status": "queued", "queue_item": item})
+                    return self._send_json(200, res)
+
+                if path == "/api/v1/queue/sync":
+                    if not self._require_scope("queue"):
+                        return
+                    res = controller.sync_queue(direction=str(body.get("direction") or "both"))
+                    return self._send_json(200, res)
+
+                if path == "/api/v1/queue/play-up-next":
+                    if not self._require_scope("transport"):
+                        return
+                    res = controller.play_up_next_item(
+                        video_id=str(body.get("video_id") or ""),
+                        queue_index=int(body.get("queue_index") if body.get("queue_index") is not None else -1),
+                        title=str(body.get("title") or ""),
+                        artist=str(body.get("artist") or ""),
+                        thumbnail_url=str(body.get("thumbnail_url") or ""),
+                        requested_by=actor,
+                        client_origin=origin,
+                    )
+                    return self._send_json(200, res)
 
                 if path == "/api/v1/queue/upvote":
                     if not self._require_scope("queue"):
@@ -1779,6 +2364,17 @@ def _make_handler(controller: MusicController, port: int) -> type[BaseHTTPReques
                         str(body.get("playlist_id") or body.get("name") or ""),
                         shuffle=bool(body.get("shuffle", False)),
                         requested_by=actor,
+                        client_origin=origin,
+                    )
+                    return self._send_json(200, res)
+
+                if path == "/api/v1/playlists/add-track":
+                    if not self._require_scope("transport"):
+                        return
+                    res = controller.add_track_to_playlist(
+                        str(body.get("playlist_id") or ""),
+                        str(body.get("video_id") or ""),
+                        actor=actor,
                         client_origin=origin,
                     )
                     return self._send_json(200, res)
