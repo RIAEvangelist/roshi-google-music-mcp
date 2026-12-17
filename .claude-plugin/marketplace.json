@@ -6,13 +6,13 @@
   },
   "metadata": {
     "description": "Official plugin marketplace for Roshi's Google Music MCP — 100% local YouTube Music agent controller, 4-stage song inference & shared Intranet jukebox.",
-    "version": "0.1.1"
+    "version": "0.1.3"
   },
   "plugins": [
     {
       "name": "roshi-google-music-mcp",
       "description": "Control Google / YouTube Music locally with 4-stage song inference, live playback, playlist management & offline QR LAN jukebox.",
-      "version": "0.1.1",
+      "version": "0.1.3",
       "source": "./"
     }
   ]

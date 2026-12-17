@@ -1,7 +1,7 @@
 {
   "name": "roshi-google-music-mcp",
   "displayName": "Roshi's Google Music MCP",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "100% local Google / YouTube Music agent controller, 4-stage song inference from lyrics/scenes/vibes, live search, shared intranet jukebox dashboard with offline QR pairing, CLI, and SQLite FTS5 vault.",
   "author": {
     "name": "RIAEvangelist (Roshi)",
@@ -14,7 +14,12 @@
     "port": 8803,
     "hostname": "roshi.music.local",
     "health_path": "/api/v1/health",
-    "args": ["-m", "google_music_mcp.cli", "hosting", "start"]
+    "args": [
+      "-m",
+      "google_music_mcp.cli",
+      "hosting",
+      "start"
+    ]
   },
   "suggestedPrompts": [
     "Play that 80s synth song from Stranger Things season 4 when Max runs from Vecna",

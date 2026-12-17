@@ -1,12 +1,14 @@
 {
   "name": "roshi-google-music-mcp",
   "displayName": "Roshi's Google Music MCP",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "100% local Google / YouTube Music agent controller, 4-stage song inference engine, and shared intranet jukebox dashboard.",
   "mcpServers": {
     "roshi-google-music-mcp": {
       "command": "python",
-      "args": ["bootstrap_mcp.py"]
+      "args": [
+        "bootstrap_mcp.py"
+      ]
     }
   }
 }

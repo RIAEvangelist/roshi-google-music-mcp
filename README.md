@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.1.2-d4a853?style=flat-square" alt="Version 0.1.2" />
+  <img src="https://img.shields.io/badge/version-0.1.3-d4a853?style=flat-square" alt="Version 0.1.3" />
   <img src="https://img.shields.io/badge/python-%3E%3D3.10-38bdf8?style=flat-square" alt="Python >= 3.10" />
   <img src="https://img.shields.io/badge/MCP-2.x%20stdio%20%7C%20HTTP-e11d48?style=flat-square" alt="MCP 2.x" />
   <img src="https://img.shields.io/badge/AI%20Hosts-Hermes%20%7C%20Antigravity%20%7C%20Claude%20%7C%20Codex%20%7C%20VS%20Code-0d1728?style=flat-square" alt="Multi-AI Hosts" />
@@ -33,12 +33,12 @@
   <strong>Available On:</strong>
   <a href="https://pypi.org/project/roshi-google-music-mcp/">PyPI</a> ·
   <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.RIAEvangelist/roshi-google-music-mcp">Official MCP Registry</a> ·
-  <a href="https://glama.ai/mcp/servers/RIAEvangelist/roshi-google-music-mcp"><strong>Glama Directory</strong></a>
+  <a href="https://glama.ai/mcp/servers/@RIAEvangelist/roshi-google-music-mcp"><strong>Glama Directory</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://glama.ai/mcp/servers/RIAEvangelist/roshi-google-music-mcp">
-    <img width="380" height="200" src="https://glama.ai/mcp/servers/RIAEvangelist/roshi-google-music-mcp/badge" alt="Roshi's Google Music MCP on Glama" />
+  <a href="https://glama.ai/mcp/servers/@RIAEvangelist/roshi-google-music-mcp">
+    <img width="380" height="200" src="https://glama.ai/mcp/servers/@RIAEvangelist/roshi-google-music-mcp/badge" alt="Roshi's Google Music MCP on Glama" />
   </a>
 </p>
 
