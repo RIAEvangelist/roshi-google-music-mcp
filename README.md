@@ -148,6 +148,26 @@ Integrates seamlessly (and degrades cleanly when standalone) with the Roshi Core
 
 ---
 
+## Accessibility & Internationalization (WAI-ARIA 1.2 + 10 Locales)
+
+The documentation site ([`site/app.js`](site/app.js)), local Intranet Jukebox Studio ([`google_music_mcp/dashboard.py`](google_music_mcp/dashboard.py), [`google_music_mcp/hosting.py`](google_music_mcp/hosting.py)), and Intranet sign-in gate ([`google_music_mcp/lan_share.py`](google_music_mcp/lan_share.py)) support standards-based accessibility and browser locale detection:
+
+- **WAI-ARIA 1.2 & Keyboard Ergonomics:** Semantic landmarks, skip-to-content navigation, accessible player/queue controls, and keyboard focus management.
+- **10 Languages with RTL Support (`Intl.Locale`):** Browser auto-detection and switcher support for `en`, `es`, `fr`, `de`, `ja`, `zh`, `ko`, `pt`, `ar` (RTL `dir="rtl"`), and `hi`.
+
+---
+
+## The Wizard Nexus & Roshi Ecosystem
+
+**Roshi's Google Music MCP** is built by **RIAEvangelist (Roshi)** as part of **The Wizard Nexus (TWiN)** local-first AI ecosystem:
+
+- **The Wizard Nexus:** [https://thewizardnexus.com/](https://thewizardnexus.com/) · **Technology & Architecture:** [https://thewizardnexus.com/technology.html](https://thewizardnexus.com/technology.html)
+- **Roshi MCP Environment & Storefront:** [https://roshi.thewizardnexus.com/](https://roshi.thewizardnexus.com/)
+- **Companion TWiN Platforms:** **Redress** ([https://redress.thewizardnexus.com/](https://redress.thewizardnexus.com/)) · **Sentinel** ([https://sentinel.thewizardnexus.com/](https://sentinel.thewizardnexus.com/)) · **PreCrisis** ([https://precrisis.ai/](https://precrisis.ai/))
+- **Documentation Site:** [https://riaevangelist.github.io/roshi-google-music-mcp/](https://riaevangelist.github.io/roshi-google-music-mcp/)
+
+---
+
 ## License
 
-MIT License — see [LICENSE](LICENSE).
+MIT License © 2026 RIAEvangelist (Roshi) — see [LICENSE](LICENSE). Commercial storefront & ecosystem information: [https://roshi.thewizardnexus.com/](https://roshi.thewizardnexus.com/).
