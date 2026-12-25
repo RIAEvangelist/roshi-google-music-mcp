@@ -679,24 +679,46 @@ def render_lan_signin_gate_html(service_name: str, *, canonical_hostname: str = 
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>{safe_name} — Intranet Sign-In</title>
+<script>
+(function(){{var s=["en","es","fr","de","ja","zh","ko","pt","ar","hi"];function n(t){{if(!t)return"";var b=String(t).trim().toLowerCase().split(/[-_]/)[0];return s.indexOf(b)!==-1?b:"";}}var c="";try{{c=n(new URLSearchParams(location.search).get("lang"));}}catch(_){{}}if(!c){{try{{c=n(localStorage.getItem("roshi_music_locale"));}}catch(_){{}}}}if(!c){{var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<l.length;i++){{c=n(l[i]);if(c)break;}}}}c=c||"en";document.documentElement.lang=c;document.documentElement.dir=c==="ar"?"rtl":"ltr";}})();
+</script>
 <style>
   :root {{ color-scheme: dark; }}
   * {{ box-sizing: border-box; }}
+  html, body {{ overflow-x: clip; }}
   body {{
     margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
     background: radial-gradient(circle at 50% 30%, #111d30 0%, #08101c 75%);
     color: #e6eef8; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     padding: 18px;
   }}
+  .sr-only {{
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }}
+  .skip-link {{
+    position: absolute; left: -9999px; top: 8px; z-index: 1000;
+    background: #d4a853; color: #08101c; padding: 10px 16px;
+    border-radius: 8px; font-weight: 800; text-decoration: none;
+  }}
+  .skip-link:focus {{ left: 12px; outline: 2px solid #38bdf8; outline-offset: 2px; }}
+  [dir="rtl"] .skip-link {{ left: auto; right: -9999px; }}
+  [dir="rtl"] .skip-link:focus {{ left: auto; right: 12px; }}
+  :focus-visible {{ outline: 2px solid #38bdf8; outline-offset: 2px; }}
   .card {{
     width: 100%; max-width: 420px; padding: 28px 26px; border-radius: 18px;
     background: rgba(14, 23, 38, 0.94); border: 1px solid rgba(212, 168, 83, 0.36);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   }}
+  .card:focus {{ outline: none; }}
+  .card-top {{ display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }}
   .pill {{
     display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
     color: #d4a853; background: rgba(212, 168, 83, 0.14); border: 1px solid rgba(212, 168, 83, 0.34);
-    margin-bottom: 10px;
+  }}
+  .lang-select {{
+    background: #08101c; color: #e6eef8; border: 1px solid #2b3c54;
+    border-radius: 8px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;
   }}
   h1 {{ margin: 0 0 8px; font-size: 20px; color: #f8fafc; }}
   p {{ margin: 0 0 18px; font-size: 13.5px; color: #9aa9be; line-height: 1.5; }}
@@ -713,25 +735,99 @@ def render_lan_signin_gate_html(service_name: str, *, canonical_hostname: str = 
   }}
   .err {{ margin-top: 12px; font-size: 13px; color: #f87171; min-height: 18px; }}
   .note {{ margin-top: 14px; font-size: 12px; color: #7e90a8; }}
+  @media (prefers-reduced-motion: reduce) {{
+    *, *::before, *::after {{ animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }}
+  }}
+  @media (forced-colors: active) {{
+    .skip-link, .card, input, button, .lang-select {{ border: 1px solid ButtonText; }}
+  }}
 </style>
 </head>
 <body>
-  <div class="card">
-    <div class="pill">INTRANET (LAN) ACCESS</div>
+  <a class="skip-link" href="#main-content" id="lanSkipLink">Skip to main content</a>
+  <main id="main-content" class="card" tabindex="-1">
+    <div class="card-top">
+      <div class="pill" id="lanPill">INTRANET (LAN) ACCESS</div>
+      <select id="lanLangSelect" class="lang-select" aria-label="Language">
+        <option value="en">English</option>
+        <option value="es">Español</option>
+        <option value="fr">Français</option>
+        <option value="de">Deutsch</option>
+        <option value="ja">日本語</option>
+        <option value="zh">中文</option>
+        <option value="ko">한국어</option>
+        <option value="pt">Português</option>
+        <option value="ar">العربية</option>
+        <option value="hi">हिन्दी</option>
+      </select>
+    </div>
     <h1>{safe_name}</h1>
-    <p id="status-msg">Enter the local Intranet access token shown on the host computer (or scan the QR code from the host dashboard).</p>
+    <p id="status-msg" role="status" aria-live="polite">Enter the local Intranet access token shown on the host computer (or scan the QR code from the host dashboard).</p>
     <form id="pair-form">
+      <label class="sr-only" for="tok-input" id="tokLabel">Intranet Access Token</label>
       <input id="tok-input" type="password" autocomplete="off" placeholder="rsh_..." required />
       <button type="submit" id="submit-btn">Sign In on This Device</button>
     </form>
-    <div class="err" id="err-box"></div>
+    <div class="err" id="err-box" role="alert" aria-live="assertive"></div>
     <div class="note">Sets a secure HttpOnly session cookie on this device — no token stays in the URL bar.{f" ({safe_host})" if safe_host else ""}</div>
     <div class="note" style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
       Want trusted HTTPS padlock &amp; Installable App (PWA)? <a id="trust-link" href="/trust" style="color:#d4a853;font-weight:600;">Install Local CA Certificate</a>
     </div>
-  </div>
+  </main>
   <script>
     (function() {{
+      var LAN_I18N = {{
+        en: {{ skip: "Skip to main content", pill: "INTRANET (LAN) ACCESS", btn: "Sign In on This Device", tok: "Intranet Access Token", lang: "Language" }},
+        es: {{ skip: "Ir al contenido principal", pill: "ACCESO INTRANET (LAN)", btn: "Iniciar sesión en este dispositivo", tok: "Token de acceso Intranet", lang: "Idioma" }},
+        fr: {{ skip: "Aller au contenu principal", pill: "ACCÈS INTRANET (LAN)", btn: "Se connecter sur cet appareil", tok: "Jeton d'accès Intranet", lang: "Langue" }},
+        de: {{ skip: "Zum Hauptinhalt springen", pill: "INTRANET-ZUGRIFF (LAN)", btn: "Auf diesem Gerät anmelden", tok: "Intranet-Zugriffstoken", lang: "Sprache" }},
+        ja: {{ skip: "メインコンテンツへ移動", pill: "イントラネット (LAN) アクセス", btn: "このデバイスでサインイン", tok: "イントラネットアクセストークン", lang: "言語" }},
+        zh: {{ skip: "跳到主要内容", pill: "局域网 (LAN) 访问", btn: "在此设备上登录", tok: "局域网访问令牌", lang: "语言" }},
+        ko: {{ skip: "본문으로 건너뛰기", pill: "인트라넷 (LAN) 액세스", btn: "이 기기에서 로그인", tok: "인트라넷 액세스 토큰", lang: "언어" }},
+        pt: {{ skip: "Ir para o conteúdo principal", pill: "ACESSO INTRANET (LAN)", btn: "Entrar neste dispositivo", tok: "Token de Acesso Intranet", lang: "Idioma" }},
+        ar: {{ skip: "الانتقال إلى المحتوى الرئيسي", pill: "وصول الشبكة المحلية (LAN)", btn: "تسجيل الدخول على هذا الجهاز", tok: "رمز الوصول المحلي", lang: "اللغة" }},
+        hi: {{ skip: "मुख्य सामग्री पर जाएं", pill: "इंट्रानेट (LAN) एक्सेस", btn: "इस डिवाइस पर साइन इन करें", tok: "इंट्रानेट एक्सेस टोकन", lang: "भाषा" }}
+      }};
+      function normLan(t) {{
+        if (!t) return "";
+        try {{
+          if (typeof Intl !== "undefined" && Intl.Locale) {{
+            var l = new Intl.Locale(String(t).trim()).language.toLowerCase();
+            if (LAN_I18N[l]) return l;
+          }}
+        }} catch (_) {{}}
+        var b = String(t).trim().toLowerCase().split(/[-_]/)[0];
+        return LAN_I18N[b] ? b : "";
+      }}
+      function applyLan(code) {{
+        var c = normLan(code) || "en";
+        var tr = LAN_I18N[c] || LAN_I18N.en;
+        document.documentElement.lang = c;
+        document.documentElement.dir = c === "ar" ? "rtl" : "ltr";
+        var sel = document.getElementById("lanLangSelect");
+        if (sel) {{ sel.value = c; sel.setAttribute("aria-label", tr.lang); }}
+        document.getElementById("lanSkipLink").textContent = tr.skip;
+        document.getElementById("lanPill").textContent = tr.pill;
+        document.getElementById("submit-btn").textContent = tr.btn;
+        document.getElementById("tokLabel").textContent = tr.tok;
+      }}
+      var initLan = "";
+      try {{ initLan = normLan(new URLSearchParams(location.search).get("lang")); }} catch (_) {{}}
+      if (!initLan) {{ try {{ initLan = normLan(localStorage.getItem("roshi_music_locale")); }} catch (_) {{}} }}
+      if (!initLan) {{
+        var langs = Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
+        for (var i = 0; i < langs.length; i += 1) {{ initLan = normLan(langs[i]); if (initLan) break; }}
+      }}
+      applyLan(initLan || "en");
+      var lanSel = document.getElementById("lanLangSelect");
+      if (lanSel) {{
+        lanSel.addEventListener("change", function(ev) {{
+          var next = normLan(ev.target.value) || "en";
+          try {{ localStorage.setItem("roshi_music_locale", next); }} catch (_) {{}}
+          applyLan(next);
+        }});
+      }}
+
       async function exchange(token) {{
         var err = document.getElementById("err-box");
         var msg = document.getElementById("status-msg");

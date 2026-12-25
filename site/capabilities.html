@@ -5,42 +5,37 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Capabilities &amp; Song Inference — Roshi's Google Music MCP</title>
 <link rel="icon" href="assets/logo.png" />
-<style>
-  :root { --bg:#08101c; --panel:#0d1728; --gold:#d4a853; --gold-hi:#f5d380; --cyan:#38bdf8; --text:#e8eef7; --muted:#93a4bd; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif; }
-  nav { display:flex; align-items:center; justify-content:space-between; padding:14px 24px; background:#091323; border-bottom:1px solid rgba(212,168,83,0.22); flex-wrap:wrap; gap:10px; }
-  .nav-brand { display:flex; align-items:center; gap:10px; color:var(--gold-hi); font-weight:800; text-decoration:none; }
-  .nav-brand img { width:28px; height:28px; }
-  nav .links a { color:var(--text); text-decoration:none; margin-left:18px; font-weight:600; font-size:14px; }
-  nav .links a:hover, nav .links a.active { color:var(--gold); }
-  .wrap { max-width:980px; margin:0 auto; padding:28px 20px 64px; }
-  h1, h2 { color:var(--gold-hi); }
-  .card { background:var(--panel); border:1px solid rgba(148,163,184,0.18); border-radius:14px; padding:18px; margin-bottom:16px; }
-  .stage-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-top:12px; }
-  .stage { background:#122036; border:1px solid rgba(212,168,83,0.24); border-radius:12px; padding:14px; }
-  .stage strong { color:var(--cyan); display:block; margin-bottom:6px; }
-  code { background:#050b14; padding:2px 6px; border-radius:6px; color:#bae6fd; font-size:13px; }
-  ul { color:var(--muted); }
-  li strong { color:var(--text); }
-  .badge { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; color:var(--gold-hi); background:rgba(212,168,83,0.16); border:1px solid rgba(212,168,83,0.4); }
-  footer { margin-top:42px; padding-top:18px; border-top:1px solid rgba(148,163,184,0.16); color:var(--muted); font-size:13px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
-  footer a { color:var(--cyan); text-decoration:none; }
-</style>
+<script>
+(function(){var s=["en","es","fr","de","ja","zh","ko","pt","ar","hi"];function n(t){if(!t)return"";var b=String(t).trim().toLowerCase().split(/[-_]/)[0];return s.indexOf(b)!==-1?b:"";}var c="";try{c=n(new URLSearchParams(location.search).get("lang"));}catch(_){}if(!c){try{c=n(localStorage.getItem("roshi_music_locale"));}catch(_){}}if(!c){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<l.length;i++){c=n(l[i]);if(c)break;}}c=c||"en";document.documentElement.lang=c;document.documentElement.dir=c==="ar"?"rtl":"ltr";})();
+</script>
+<link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<nav>
-  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Google Music MCP<span class="badge">v0.1.1</span></a>
+<a class="skip-link" href="#main-content" data-i18n="skip">Skip to main content</a>
+<nav aria-label="Primary">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Roshi's Google Music MCP Logo" />Roshi's Google Music MCP<span class="badge">v0.1.1</span></a>
   <div class="links">
-    <a href="index.html">Home</a>
-    <a class="active" href="capabilities.html">Capabilities &amp; Inference</a>
-    <a href="intranet.html">Intranet Jukebox</a>
-    <a href="setup.html">Setup &amp; CLI</a>
+    <a href="index.html" data-i18n="navHome">Home</a>
+    <a class="active" href="capabilities.html" aria-current="page" data-i18n="navCaps">Capabilities &amp; Inference</a>
+    <a href="intranet.html" data-i18n="navIntranet">Intranet Jukebox</a>
+    <a href="setup.html" data-i18n="navSetup">Setup &amp; CLI</a>
     <a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repo</a>
+    <select id="roshiLangSelect" class="lang-select" aria-label="Language">
+      <option value="en">English</option>
+      <option value="es">Español</option>
+      <option value="fr">Français</option>
+      <option value="de">Deutsch</option>
+      <option value="ja">日本語</option>
+      <option value="zh">中文</option>
+      <option value="ko">한국어</option>
+      <option value="pt">Português</option>
+      <option value="ar">العربية</option>
+      <option value="hi">हिन्दी</option>
+    </select>
   </div>
 </nav>
-<div class="wrap">
-  <h1>Capabilities &amp; 4-Stage Song Inference</h1>
+<main id="main-content" class="wrap" tabindex="-1">
+  <h1 data-i18n="hCaps">Capabilities &amp; 4-Stage Song Inference</h1>
   <p style="color:var(--muted);">Runs 100% locally on your own machine — connecting directly to your signed-in YouTube Music browser session with zero third-party SaaS relays.</p>
 
   <div class="card" id="inference">
@@ -75,10 +70,11 @@
     <p style="color:var(--muted);">Served locally at <code>https://roshi.music.local/</code> with resizable &amp; independently collapsible side rails, <strong>Theater Mode (<code>T</code>)</strong>, <strong>Immersive Fullscreen (<code>F</code>)</strong>, the animated <strong>Zen Mokugyo &amp; Mallet</strong> loader, and real-time Server-Sent Events (<code>/api/v1/events</code>).</p>
   </div>
 
-  <footer>
+  <footer role="contentinfo">
     <span>Roshi's Google Music MCP v0.1.1 · MIT License · 100% Local-First</span>
     <span><a href="https://github.com/RIAEvangelist/roshi-google-music-mcp">GitHub Repository</a> · <a href="intranet.html">Intranet Jukebox</a></span>
   </footer>
-</div>
+</main>
+<script src="app.js" defer></script>
 </body>
 </html>

@@ -63,6 +63,9 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <meta name="theme-color" content="#08101c" />
 <title>Roshi's Google Music MCP — Live DJ &amp; Intranet Jukebox Studio</title>
+<script>
+(function(){var s=["en","es","fr","de","ja","zh","ko","pt","ar","hi"];function n(t){if(!t)return"";var b=String(t).trim().toLowerCase().split(/[-_]/)[0];return s.indexOf(b)!==-1?b:"";}var c="";try{c=n(new URLSearchParams(location.search).get("lang"));}catch(_){}if(!c){try{c=n(localStorage.getItem("roshi_music_locale"));}catch(_){}}if(!c){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<l.length;i++){c=n(l[i]);if(c)break;}}c=c||"en";document.documentElement.lang=c;document.documentElement.dir=c==="ar"?"rtl":"ltr";})();
+</script>
 <link rel="icon" type="image/png" href="/assets/logo.png" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <style>
@@ -86,11 +89,29 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   }
   * { box-sizing: border-box; }
   html, body {
-    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    margin: 0; padding: 0; height: 100%; overflow: hidden; overflow-x: clip;
     background: var(--bg); color: var(--text);
     font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
-  .app-shell { display: flex; flex-direction: column; block-size: 100dvh; inline-size: 100%; overflow-x: clip; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .skip-link {
+    position: absolute; left: -9999px; top: 8px; z-index: 2000;
+    background: var(--gold); color: #08101c; padding: 10px 16px;
+    border-radius: 8px; font-weight: 800; text-decoration: none;
+  }
+  .skip-link:focus { left: 12px; outline: 2px solid var(--cyan); outline-offset: 2px; }
+  [dir="rtl"] .skip-link { left: auto; right: -9999px; }
+  [dir="rtl"] .skip-link:focus { left: auto; right: 12px; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .center-pane:focus { outline: none; }
+  .lang-select {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 5px 8px; font: 600 12px/1.2 inherit; cursor: pointer;
+  }
+  .app-shell { display: flex; flex-direction: column; block-size: 100dvh; inline-size: 100%; max-inline-size: 100%; overflow-x: clip; }
   .topbar {
     height: 54px; flex: 0 0 54px; display: flex; align-items: center; justify-content: space-between;
     padding: 0 14px; background: linear-gradient(90deg, #091323, #111c33);
@@ -393,22 +414,50 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     .mobile-tabs button { flex: 1 1 0; border: none; background: transparent; border-radius: 0; height: 100%; font-size: 12px; padding: 0 4px; }
     .mobile-tabs button.active { color: var(--gold-hi); background: rgba(212,168,83,0.12); }
     .hide-mobile { display: none !important; }
+    .toolbar { gap: 4px; }
+    #btnConnectTop { padding: 6px 8px; font-size: 11px; white-space: nowrap; }
+    #dashLangSelect { padding: 4px 6px; font-size: 11px; max-width: 88px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+  @media (forced-colors: active) {
+    .skip-link, button, .btn, .card, .q-item, .modal-card, dialog.studio-dialog, .lang-select {
+      border: 1px solid ButtonText;
+    }
   }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main-content" id="dashSkipLink">Skip to main content</a>
 <div class="app-shell">
-  <header class="topbar">
+  <header class="topbar" role="banner">
     <div class="brand">
       <img src="/assets/logo.png" alt="Roshi Google Music" />
-      <h1>Roshi's Google Music</h1>
+      <h1 id="dashBrandTitle">Roshi's Google Music</h1>
       <span id="hostModePill" class="pill">LOCAL ONLY</span>
-      <span id="connPill" class="pill cyan">Checking…</span>
+      <span id="connPill" class="pill cyan" role="status" aria-live="polite">Checking…</span>
       <span id="partyPill" class="pill ruby" style="display:none;">PARTY JUKEBOX</span>
     </div>
     <div class="toolbar">
-      <button id="btnToggleLeft" class="hide-mobile" title="Toggle Left Rail">◧</button>
-      <button id="btnToggleRight" class="hide-mobile" title="Toggle Queue Rail">◨</button>
+      <select id="dashLangSelect" class="lang-select" aria-label="Language">
+        <option value="en">English</option>
+        <option value="es">Español</option>
+        <option value="fr">Français</option>
+        <option value="de">Deutsch</option>
+        <option value="ja">日本語</option>
+        <option value="zh">中文</option>
+        <option value="ko">한국어</option>
+        <option value="pt">Português</option>
+        <option value="ar">العربية</option>
+        <option value="hi">हिन्दी</option>
+      </select>
+      <button id="btnToggleLeft" class="hide-mobile" title="Toggle Left Rail" aria-label="Toggle Left Rail">◧</button>
+      <button id="btnToggleRight" class="hide-mobile" title="Toggle Queue Rail" aria-label="Toggle Queue Rail">◨</button>
       <button id="btnTheater" class="hide-mobile" title="Theater Mode (T)">Theater</button>
       <button id="btnFullscreen" class="hide-mobile" title="Immersive Fullscreen (F)">Fullscreen</button>
       <button id="btnInstallApp" class="gold" style="display:none;">Install App</button>
@@ -418,20 +467,22 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
   <div class="workspace">
     <!-- Left Navigation Rail -->
-    <aside id="leftRail" class="rail left">
+    <aside id="leftRail" class="rail left" aria-label="Studio Navigation and Vault Stats">
       <div class="rail-head">
         <span>Sanctuary Studio</span>
-        <button id="btnCollapseLeft" title="Collapse left rail" style="padding:2px 7px;">‹</button>
+        <button id="btnCollapseLeft" title="Collapse left rail" aria-label="Collapse left rail" style="padding:2px 7px;">‹</button>
       </div>
       <div class="rail-body">
-        <button class="nav-item active" data-view="now">🎵 Now Playing &amp; Search</button>
-        <button class="nav-item" data-view="queue">📋 Queue &amp; Up Next <span id="navQueueCount" class="pill" style="margin-left:auto;padding:1px 6px;">0</span></button>
-        <button class="nav-item" data-view="playlists">📀 Library Playlists</button>
-        <button class="nav-item" data-view="history">📜 History &amp; Song Aliases</button>
-        <button class="nav-item" data-view="share" id="navShare">📡 Intranet Share &amp; QR</button>
-        <button class="nav-item" data-view="setup" id="navSetup">🌐 Browser Setup</button>
+        <div role="tablist" aria-label="Studio Views">
+          <button type="button" class="nav-item active" id="navBtn-now" role="tab" aria-selected="true" aria-controls="view-now" tabindex="0" data-view="now">🎵 Now Playing &amp; Search</button>
+          <button type="button" class="nav-item" id="navBtn-queue" role="tab" aria-selected="false" aria-controls="view-queue" tabindex="-1" data-view="queue">📋 Queue &amp; Up Next <span id="navQueueCount" class="pill" style="margin-left:auto;padding:1px 6px;">0</span></button>
+          <button type="button" class="nav-item" id="navBtn-playlists" role="tab" aria-selected="false" aria-controls="view-playlists" tabindex="-1" data-view="playlists">📀 Library Playlists</button>
+          <button type="button" class="nav-item" id="navBtn-history" role="tab" aria-selected="false" aria-controls="view-history" tabindex="-1" data-view="history">📜 History &amp; Song Aliases</button>
+          <button type="button" class="nav-item" id="navBtn-share" role="tab" aria-selected="false" aria-controls="view-share" tabindex="-1" data-view="share">📡 Intranet Share &amp; QR</button>
+          <button type="button" class="nav-item" id="navBtn-setup" role="tab" aria-selected="false" aria-controls="view-setup" tabindex="-1" data-view="setup">🌐 Browser Setup</button>
+        </div>
 
-        <div class="section-lbl">Your Name on Jukebox</div>
+        <div class="section-lbl"><label for="guestNameInput">Your Name on Jukebox</label></div>
         <div style="display:flex;gap:6px;padding:0 4px;">
           <input id="guestNameInput" class="search-input" style="padding:6px 9px;font-size:12px;" placeholder="Host / Your name" />
         </div>
@@ -445,9 +496,10 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     <div id="splitLeft" class="splitter" title="Drag to resize · Double-click to reset"></div>
 
     <!-- Center Stage -->
-    <main class="center-pane">
+    <main id="main-content" class="center-pane" tabindex="-1">
       <div class="search-dock">
         <form id="searchForm" class="search-row">
+          <label class="sr-only" for="searchInput" id="searchLabel">Play a song or describe a clue</label>
           <input id="searchInput" class="search-input" placeholder="Play a song, or describe a clue (lyrics, movie scene, vibe, era)…" autocomplete="off" />
           <button type="submit" id="btnSearchSubmit" class="primary">Search</button>
           <button type="button" id="btnInstantPlay" class="gold">▶ Play Best</button>
@@ -477,7 +529,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         </div>
 
         <!-- VIEW: NOW PLAYING & SEARCH / INFERENCE RESULTS -->
-        <section id="view-now" class="view active">
+        <section id="view-now" class="view active" role="tabpanel" aria-labelledby="navBtn-now">
           <div class="hero-deck">
             <div class="art-wrap">
               <img id="npArt" class="placeholder" src="/assets/logo.png" alt="Album Art" />
@@ -568,7 +620,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         </section>
 
         <!-- VIEW: DEDICATED QUEUE & YOUTUBE MUSIC UP NEXT (Mobile Tab + Full-Stage View) -->
-        <section id="view-queue" class="view">
+        <section id="view-queue" class="view" role="tabpanel" aria-labelledby="navBtn-queue" hidden>
           <div class="q-sync-banner">
             <div>
               <strong style="color:var(--text);">YouTube Music Queue Sync:</strong>
@@ -603,7 +655,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         </section>
 
         <!-- VIEW: PLAYLISTS -->
-        <section id="view-playlists" class="view">
+        <section id="view-playlists" class="view" role="tabpanel" aria-labelledby="navBtn-playlists" hidden>
           <div class="card" style="margin-top:0;">
             <h3>
               <span>Your YouTube Music Playlists</span>
@@ -614,7 +666,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         </section>
 
         <!-- VIEW: HISTORY & SONG ALIASES -->
-        <section id="view-history" class="view">
+        <section id="view-history" class="view" role="tabpanel" aria-labelledby="navBtn-history" hidden>
           <div class="card" style="margin-top:0;">
             <h3>
               <span>Save a Personal Song Alias / Clue</span>
@@ -636,7 +688,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         </section>
 
         <!-- VIEW: INTRANET SHARE & QR -->
-        <section id="view-share" class="view">
+        <section id="view-share" class="view" role="tabpanel" aria-labelledby="navBtn-share" hidden>
           <div class="card" style="margin-top:0;">
             <h3>
               <span>Share Music Control on Your Intranet (LAN)</span>
@@ -684,7 +736,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         </section>
 
         <!-- VIEW: BROWSER SETUP (CHROME-FIRST) -->
-        <section id="view-setup" class="view">
+        <section id="view-setup" class="view" role="tabpanel" aria-labelledby="navBtn-setup" hidden>
           <div class="card" style="margin-top:0;">
             <h3><span>Live Browser Connection (TWiN's Bridge + Live Chrome Profile)</span></h3>
             <p style="color:var(--muted);font-size:13px;margin:0 0 10px;">
@@ -708,7 +760,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     <div id="splitRight" class="splitter" title="Drag to resize · Double-click to reset"></div>
 
     <!-- Right Shared Jukebox Queue & Activity Rail -->
-    <aside id="rightRail" class="rail right">
+    <aside id="rightRail" class="rail right" aria-label="Shared Jukebox Queue and Activity">
       <div class="rail-head">
         <span>Queue <span id="rightQueueCount" class="pill" style="margin-left:4px;padding:1px 6px;">0</span></span>
         <div style="display:flex;gap:4px;">
@@ -733,7 +785,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   </div>
 
   <!-- Mobile Bottom Navigation Bar (Intranet Phone Remote) -->
-  <nav class="mobile-tabs">
+  <nav class="mobile-tabs" aria-label="Mobile Remote Navigation">
     <button class="active" data-mview="now">🎵 Player</button>
     <button data-mview="queue">📋 Queue<span id="mobQueueBadge" class="q-badge" style="display:none;">0</span></button>
     <button data-mview="playlists">📀 Playlists</button>
@@ -748,12 +800,12 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 </div>
 
 <!-- Canonical-Origin Guarded PWA Install Modal -->
-<div id="installModal" class="modal-backdrop">
+<div id="installModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
   <div class="modal-card">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
       <img src="/assets/logo.png" alt="Logo" style="width:44px;height:44px;" />
       <div>
-        <h3 style="margin:0;color:var(--gold-hi);">Install Roshi's Google Music</h3>
+        <h3 id="installModalTitle" style="margin:0;color:var(--gold-hi);">Install Roshi's Google Music</h3>
         <div style="font-size:12px;color:var(--muted);">Launch as a native local desktop app from https://roshi.music.local/</div>
       </div>
     </div>
@@ -925,16 +977,26 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
     if (e.key === 't' || e.key === 'T') { e.preventDefault(); toggleTheater(); }
     else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFullscreen(); }
-    else if (e.key === 'Escape' && state.theater) { state.theater = false; applyLayout(); }
+    if (e.key === 'Escape' && $('installModal') && $('installModal').classList.contains('open')) {
+      closeInstallModal();
+    } else if (e.key === 'Escape' && state.theater) { state.theater = false; applyLayout(); }
   });
 
   // ── Navigation Views ──
-  function switchView(viewName) {
-    document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
-    document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === viewName));
+  function switchView(viewName, focusTab) {
+    document.querySelectorAll('.view').forEach((v) => {
+      const active = v.id === ('view-' + viewName);
+      v.classList.toggle('active', active);
+      v.hidden = !active;
+    });
+    document.querySelectorAll('.nav-item').forEach((n) => {
+      const active = n.dataset.view === viewName;
+      n.classList.toggle('active', active);
+      n.setAttribute('aria-selected', active ? 'true' : 'false');
+      n.setAttribute('tabindex', active ? '0' : '-1');
+      if (active && focusTab) n.focus();
+    });
     document.querySelectorAll('.mobile-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.mview === viewName));
-    const target = $('view-' + viewName);
-    if (target) target.classList.add('active');
     const stage = document.querySelector('.stage-body');
     if (stage) stage.scrollTop = 0;
     if (viewName === 'queue') {
@@ -947,6 +1009,24 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     if (viewName === 'share') loadShareInfo();
     if (viewName === 'setup') loadBrowsers();
     if (viewName === 'playlists') loadPlaylists();
+  }
+  const navTablist = document.querySelector('[role="tablist"]');
+  if (navTablist) {
+    navTablist.addEventListener('keydown', (ev) => {
+      const tabs = Array.from(navTablist.querySelectorAll('[role="tab"]'));
+      const idx = tabs.indexOf(document.activeElement);
+      if (idx === -1) return;
+      let next = -1;
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') next = (idx + 1) % tabs.length;
+      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') next = (idx - 1 + tabs.length) % tabs.length;
+      else if (ev.key === 'Home') next = 0;
+      else if (ev.key === 'End') next = tabs.length - 1;
+      if (next !== -1) {
+        ev.preventDefault();
+        const vn = tabs[next].dataset.view;
+        if (vn) switchView(vn, true);
+      }
+    });
   }
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.onclick = () => switchView(btn.dataset.view);
@@ -1944,9 +2024,19 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       }
     }).catch(() => {});
   }
-  $('btnInstallApp').onclick = () => $('installModal').classList.add('open');
-  $('btnDismissInstall').onclick = () => {
+  let _installOpener = null;
+  function closeInstallModal() {
     $('installModal').classList.remove('open');
+    if (_installOpener && typeof _installOpener.focus === 'function') _installOpener.focus();
+    _installOpener = null;
+  }
+  $('btnInstallApp').onclick = () => {
+    _installOpener = document.activeElement;
+    $('installModal').classList.add('open');
+    if ($('btnConfirmInstall')) $('btnConfirmInstall').focus();
+  };
+  $('btnDismissInstall').onclick = () => {
+    closeInstallModal();
     api('/api/v1/app/dismiss-install', { method: 'POST', body: '{}' }).catch(() => {});
   };
   $('btnConfirmInstall').onclick = async () => {
@@ -1956,9 +2046,66 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       state.deferredPrompt = null;
     }
     await api('/api/v1/app/install', { method: 'POST', body: '{}' }).catch(() => {});
-    $('installModal').classList.remove('open');
+    closeInstallModal();
     $('btnInstallApp').style.display = 'none';
   };
+
+  const MUSIC_DASH_I18N = {
+    en: { skip: 'Skip to main content', connect: 'Connect Music', searchBtn: 'Search', playBest: '▶ Play Best', lang: 'Language' },
+    es: { skip: 'Ir al contenido principal', connect: 'Conectar Música', searchBtn: 'Buscar', playBest: '▶ Reproducir Mejor', lang: 'Idioma' },
+    fr: { skip: 'Aller au contenu principal', connect: 'Connecter Musique', searchBtn: 'Rechercher', playBest: '▶ Lire le meilleur', lang: 'Langue' },
+    de: { skip: 'Zum Hauptinhalt springen', connect: 'Musik verbinden', searchBtn: 'Suchen', playBest: '▶ Besten abspielen', lang: 'Sprache' },
+    ja: { skip: 'メインコンテンツへ移動', connect: '音楽を接続', searchBtn: '検索', playBest: '▶ ベストを再生', lang: '言語' },
+    zh: { skip: '跳到主要内容', connect: '连接音乐', searchBtn: '搜索', playBest: '▶ 播放最佳', lang: '语言' },
+    ko: { skip: '본문으로 건너뛰기', connect: '음악 연결', searchBtn: '검색', playBest: '▶ 추천 재생', lang: '언어' },
+    pt: { skip: 'Ir para o conteúdo principal', connect: 'Conectar Música', searchBtn: 'Buscar', playBest: '▶ Tocar Melhor', lang: 'Idioma' },
+    ar: { skip: 'الانتقال إلى المحتوى الرئيسي', connect: 'توصيل الموسيقى', searchBtn: 'بحث', playBest: '▶ تشغيل الأفضل', lang: 'اللغة' },
+    hi: { skip: 'मुख्य सामग्री पर जाएं', connect: 'संगीत कनेक्ट करें', searchBtn: 'खोजें', playBest: '▶ सर्वश्रेष्ठ चलाएं', lang: 'भाषा' },
+  };
+  function initMusicLocale() {
+    const supported = Object.keys(MUSIC_DASH_I18N);
+    const norm = (t) => {
+      if (!t) return '';
+      try {
+        if (typeof Intl !== 'undefined' && Intl.Locale) {
+          const l = new Intl.Locale(String(t).trim()).language.toLowerCase();
+          if (supported.includes(l)) return l;
+        }
+      } catch (_) {}
+      const b = String(t).trim().toLowerCase().split(/[-_]/)[0];
+      return supported.includes(b) ? b : '';
+    };
+    const apply = (lang) => {
+      const code = norm(lang) || 'en';
+      const tr = MUSIC_DASH_I18N[code] || MUSIC_DASH_I18N.en;
+      document.documentElement.lang = code;
+      document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+      const sel = $('dashLangSelect');
+      if (sel) { sel.value = code; sel.setAttribute('aria-label', tr.lang); }
+      const setTxt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+      setTxt('dashSkipLink', tr.skip);
+      setTxt('btnConnectTop', tr.connect);
+      setTxt('btnSearchSubmit', tr.searchBtn);
+      setTxt('btnInstantPlay', tr.playBest);
+    };
+    let initial = '';
+    try { initial = norm(new URLSearchParams(location.search).get('lang')); } catch (_) {}
+    if (!initial) { try { initial = norm(localStorage.getItem('roshi_music_locale')); } catch (_) {} }
+    if (!initial) {
+      const langs = Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
+      for (const item of langs) { initial = norm(item); if (initial) break; }
+    }
+    apply(initial || 'en');
+    const sel = $('dashLangSelect');
+    if (sel) {
+      sel.addEventListener('change', (ev) => {
+        const next = norm(ev.target.value) || 'en';
+        try { localStorage.setItem('roshi_music_locale', next); } catch (_) {}
+        apply(next);
+      });
+    }
+  }
+  initMusicLocale();
 
   // ── Initial Load + Live SSE Sync ──
   async function refreshQueueAndActivity(live = false) {
